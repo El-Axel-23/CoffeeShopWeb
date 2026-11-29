@@ -1,13 +1,11 @@
 <?php
 
-// Importar el control de sesiones
 require_once __DIR__ . '/../Login/sesion.php';
-
-// Comprobar que el usuario sea administrador
 verificarSesion('../Login/login.php', 'admin');
 
-// Importar la conexión
 require_once __DIR__ . '/../config/conexion.php';
+
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
 // Generar token de seguridad
 if (!isset($_SESSION['csrf_admin'])) {
@@ -21,230 +19,132 @@ $precio = '';
 $id_categoria = 0;
 $destacado = 0;
 $disponible = 1;
-$ext = '';
 
 // Obtener las categorías
-$sqlCategorias = "SELECT * FROM categorias ORDER BY orden";
+try {
+    $resultado = mysqli_query($conexion,
+        "SELECT id_categoria, nombre FROM categorias ORDER BY orden, nombre");
 
-$resultadoCategorias = mysqli_query($conexion, $sqlCategorias);
+    $resCategorias = mysqli_fetch_all($resultado, MYSQLI_ASSOC);
+    mysqli_free_result($resultado);
 
-if (!$resultadoCategorias) {
-
-    error_log("Error al consultar categorías: " . mysqli_error($conexion));
-
+} catch (mysqli_sql_exception $e) {
+    error_log($e->getMessage());
     http_response_code(500);
-
-    exit("No fue posible obtener las categorías.");
+    exit('No fue posible obtener las categorías.');
 }
-
-$resCategorias = [];
-
-while ($categoria = mysqli_fetch_assoc($resultadoCategorias)) {
-
-    $resCategorias[] = $categoria;
-}
-
-mysqli_free_result($resultadoCategorias);
 
 // Procesar el formulario
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
+    // Validar token
     $token = $_POST['csrf_token'] ?? '';
 
-    // Validar el token de seguridad
     if (!is_string($token) || !hash_equals($_SESSION['csrf_admin'], $token)) {
-
         http_response_code(403);
-
         exit('Solicitud no válida.');
     }
 
-    $nombre = isset($_POST['nombre']) && is_string($_POST['nombre'])
-        ? trim($_POST['nombre']) : '';
-
-    $descripcion = isset($_POST['descripcion']) && is_string($_POST['descripcion'])
-        ? trim($_POST['descripcion']) : '';
-
-    $precio = isset($_POST['precio']) && is_string($_POST['precio'])
-        ? $_POST['precio'] : '';
-
-    $id_categoria = filter_input(
-        INPUT_POST,
-        'id_categoria',
-        FILTER_VALIDATE_INT
-    );
-
+    // Obtener los datos
+    $nombre = trim((string) filter_input(INPUT_POST, 'nombre'));
+    $descripcion = trim((string) filter_input(INPUT_POST, 'descripcion'));
+    $precio = trim((string) filter_input(INPUT_POST, 'precio'));
+    $id_categoria = filter_input(INPUT_POST, 'id_categoria', FILTER_VALIDATE_INT);
     $destacado = isset($_POST['destacado']) ? 1 : 0;
     $disponible = isset($_POST['disponible']) ? 1 : 0;
+    $imagen = $_FILES['imagen'] ?? [];
 
-    $imagen = $_FILES['imagen'] ?? null;
+    // Validar los datos
+    if ($nombre === '' || mb_strlen($nombre) > 80) {
+        $error = 'Introduce un nombre válido de hasta 80 caracteres.';
 
-    // Validar los datos del producto
-    if ($nombre == '') {
+    } elseif (mb_strlen($descripcion) > 255) {
+        $error = 'La descripción no debe superar los 255 caracteres.';
 
-        $error = 'El nombre es obligatorio.';
+    } elseif (!preg_match('/^\d{1,6}(\.\d{1,2})?$/D', $precio) || (float) $precio <= 0) {
+        $error = 'Introduce un precio entre 0.01 y 999999.99.';
 
-    } elseif (mb_strlen($nombre) > 80 || mb_strlen($descripcion) > 255) {
+    } elseif (!$id_categoria || !in_array($id_categoria, array_column($resCategorias, 'id_categoria'))) {
+        $error = 'Selecciona una categoría válida.';
 
-        $error = 'El nombre o la descripción supera la longitud permitida.';
+    } elseif (
+        ($imagen['error'] ?? null) !== UPLOAD_ERR_OK ||
+        !is_string($imagen['tmp_name'] ?? null) ||
+        !is_uploaded_file($imagen['tmp_name'])
+    ) {
+        $error = 'Selecciona una imagen válida.';
 
-    } elseif (!is_numeric($precio) || $precio <= 0 || $precio > 999999.99) {
-
-        $error = 'El precio debe ser un número válido mayor a 0 y menor o igual a 999999.99.';
-
-    } elseif ($id_categoria <= 0) {
-
-        $error = 'Elige una categoría.';
-
-    } elseif (!$imagen || $imagen['error'] === UPLOAD_ERR_NO_FILE) {
-
-        $error = 'Por favor selecciona una imagen.';
-
-    } elseif ($imagen['error'] !== UPLOAD_ERR_OK) {
-
-        $error = 'Ocurrió un error al subir el archivo.';
-
-    } elseif ($imagen['size'] > 2 * 1024 * 1024) {
-
-        $error = 'La imagen supera el peso máximo de 2MB.';
+    } elseif ($imagen['size'] <= 0 || $imagen['size'] > 2 * 1024 * 1024) {
+        $error = 'La imagen debe pesar como máximo 2 MB.';
 
     } else {
 
-        // Validar el formato de la imagen
-        $extPermitidas = ['jpg', 'jpeg', 'png', 'webp'];
-
-        $mimePermitidos = [
-            'image/jpeg',
-            'image/png',
-            'image/webp'
+        // Validar formato real de la imagen
+        $formatos = [
+            'image/jpeg' => 'jpg',
+            'image/png'  => 'png',
+            'image/webp' => 'webp'
         ];
 
-        $ext = strtolower(
-            pathinfo($imagen['name'], PATHINFO_EXTENSION)
-        );
+        $finfo = new finfo(FILEINFO_MIME_TYPE);
+        $mime = $finfo->file($imagen['tmp_name']);
 
-        $finfo = finfo_open(FILEINFO_MIME_TYPE);
-
-        if ($finfo === false) {
-
-            $error = 'No fue posible comprobar el formato de la imagen.';
-
-        } else {
-
-            $mimeReal = finfo_file($finfo, $imagen['tmp_name']);
-
-            finfo_close($finfo);
-
-            if (!in_array($ext, $extPermitidas, true) ||
-                !in_array($mimeReal, $mimePermitidos, true)) {
-
-                $error = 'Formato no válido. Solo se admiten archivos JPG, PNG y WEBP.';
-            }
+        if (!isset($formatos[$mime]) || @getimagesize($imagen['tmp_name']) === false) {
+            $error = 'Solo se permiten imágenes JPG, PNG y WEBP.';
         }
     }
 
-    // Guardar el producto si no existen errores
-    if ($error == '') {
+    // Guardar el producto
+    if ($error === '') {
 
-        $nombreUnico = uniqid('prod_', true) . '.' . $ext;
+        $nombreUnico = 'prod_' . bin2hex(random_bytes(16)) . '.' . $formatos[$mime];
+        $rutaBD = 'upload/productos/' . $nombreUnico;
+        $directorio = __DIR__ . '/../upload/productos/';
+        $rutaArchivo = $directorio . $nombreUnico;
 
-        $dirDestino = __DIR__ . '/../img/productos/';
+        if (!is_dir($directorio) && !mkdir($directorio, 0755, true) && !is_dir($directorio)) {
+            $error = 'No fue posible crear la carpeta de imágenes.';
 
-        // Crear la carpeta si no existe
-        if (!is_dir($dirDestino)) {
-
-            mkdir($dirDestino, 0755, true);
-        }
-
-        // Guardar la imagen
-        if (move_uploaded_file(
-            $imagen['tmp_name'],
-            $dirDestino . $nombreUnico
-        )) {
-
-            $rutaBD = 'img/productos/' . $nombreUnico;
-
-            // Consulta para registrar el producto
-            $sql = "INSERT INTO productos (
-                        id_categoria,
-                        nombre,
-                        descripcion,
-                        precio,
-                        imagen_url,
-                        destacado,
-                        disponible
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?)";
-
-            // Preparar la consulta
-            $stmt = mysqli_prepare($conexion, $sql);
-
-            if (!$stmt) {
-
-                error_log(
-                    'Error al preparar la consulta: ' .
-                    mysqli_error($conexion)
-                );
-
-                $error = 'Error al preparar el registro del producto.';
-
-            } else {
-
-                // Convertir el precio a un valor decimal
-                $precioProducto = (float) $precio;
-
-                // Asignar los parámetros
-                $parametros = mysqli_stmt_bind_param(
-                    $stmt,
-                    "issdsii",
-                    $id_categoria,
-                    $nombre,
-                    $descripcion,
-                    $precioProducto,
-                    $rutaBD,
-                    $destacado,
-                    $disponible
-                );
-
-                // Ejecutar la consulta
-                if ($parametros && mysqli_stmt_execute($stmt)) {
-
-                    mysqli_stmt_close($stmt);
-
-                    header('Location: index.php?msg=creado', true, 303);
-
-                    exit;
-
-                } else {
-
-                    error_log(
-                        'Error al registrar producto: ' .
-                        mysqli_stmt_error($stmt)
-                    );
-
-                    $error = 'Error al registrar en la base de datos.';
-                }
-
-                mysqli_stmt_close($stmt);
-            }
-
-            // Eliminar la imagen si no se registró el producto
-            if ($error != '') {
-
-                if (is_file($dirDestino . $nombreUnico)) {
-
-                    unlink($dirDestino . $nombreUnico);
-                }
-            }
+        } elseif (!move_uploaded_file($imagen['tmp_name'], $rutaArchivo)) {
+            $error = 'No fue posible guardar la imagen.';
 
         } else {
 
-            $error = 'No se pudo guardar la imagen en el servidor.';
+            try {
+
+                $sql = "INSERT INTO productos
+                        (id_categoria, nombre, descripcion, precio,
+                         imagen_url, destacado, disponible)
+                        VALUES (?, ?, ?, ?, ?, ?, ?)";
+
+                $stmt = mysqli_prepare($conexion, $sql);
+
+                mysqli_stmt_bind_param($stmt, "issssii",
+                    $id_categoria, $nombre, $descripcion, $precio,
+                    $rutaBD, $destacado, $disponible
+                );
+
+                mysqli_stmt_execute($stmt);
+                mysqli_stmt_close($stmt);
+
+                header('Location: index.php?msg=creado', true, 303);
+                exit;
+
+            } catch (mysqli_sql_exception $e) {
+
+                // Eliminar la imagen si falla el registro
+                if (is_file($rutaArchivo)) {
+                    unlink($rutaArchivo);
+                }
+
+                error_log($e->getMessage());
+                $error = 'No fue posible registrar el producto.';
+            }
         }
     }
 }
 
 $base = '../';
-
 $titulo = 'Agregar producto';
 
 $inputClase = 'w-full bg-durazno border border-moka rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cafe';
@@ -253,143 +153,86 @@ include __DIR__ . '/../includes/header.php';
 
 ?>
 
-<h1 class="text-xl font-bold mb-2">
-    Agregar producto
-</h1>
+<h1 class="text-xl font-bold mb-2">Agregar producto</h1>
 
-<a href="index.php" class="text-sm underline">
-    ← Ver listado
-</a>
+<a href="index.php" class="text-sm underline">← Ver listado</a>
 
-<?php if ($error != ''): ?>
-
+<?php if ($error !== ''): ?>
     <p class="bg-red-100 border border-red-400 text-red-800 rounded-xl p-3 my-4 text-sm max-w-xl">
-
         <?= htmlspecialchars($error) ?>
-
     </p>
-
 <?php endif; ?>
 
-<form method="post"
-      enctype="multipart/form-data"
-      class="grid gap-4 max-w-xl mt-4">
+<form method="post" enctype="multipart/form-data" class="grid gap-4 max-w-xl mt-4">
 
-    <input type="hidden"
-           name="csrf_token"
+    <input type="hidden" name="csrf_token"
            value="<?= htmlspecialchars($_SESSION['csrf_admin']) ?>">
 
     <label class="grid gap-1 text-sm font-semibold">
-
         Nombre
-
-        <input type="text"
-               name="nombre"
-               maxlength="80"
+        <input type="text" name="nombre" maxlength="80"
                value="<?= htmlspecialchars($nombre) ?>"
-               class="<?= $inputClase ?>"
-               required>
-
+               class="<?= $inputClase ?>" required>
     </label>
 
     <label class="grid gap-1 text-sm font-semibold">
-
         Descripción
-
-        <textarea name="descripcion"
-                  rows="3"
-                  maxlength="255"
+        <textarea name="descripcion" rows="3" maxlength="255"
                   class="<?= $inputClase ?>"><?= htmlspecialchars($descripcion) ?></textarea>
-
     </label>
 
     <label class="grid gap-1 text-sm font-semibold">
-
         Precio
-
-        <input type="number"
-               name="precio"
-               step="0.01"
-               min="0.01"
+        <input type="number" name="precio" step="0.01"
+               min="0.01" max="999999.99"
                value="<?= htmlspecialchars($precio) ?>"
-               class="<?= $inputClase ?>"
-               required>
-
+               class="<?= $inputClase ?>" required>
     </label>
 
     <label class="grid gap-1 text-sm font-semibold">
-
         Categoría
-
-        <select name="id_categoria"
-                class="<?= $inputClase ?>"
-                required>
+        <select name="id_categoria" class="<?= $inputClase ?>" required>
 
             <option value="">Elige una categoría</option>
 
             <?php foreach ($resCategorias as $c): ?>
-
-                <option value="<?= $c['id_categoria'] ?>"
+                <option value="<?= (int) $c['id_categoria'] ?>"
                     <?= $id_categoria == $c['id_categoria'] ? 'selected' : '' ?>>
-
                     <?= htmlspecialchars($c['nombre']) ?>
-
                 </option>
-
             <?php endforeach; ?>
 
         </select>
-
     </label>
 
     <label class="flex items-center gap-2 text-sm font-semibold">
-
-        <input type="checkbox"
-               name="destacado"
-               value="1"
-               <?= $destacado ? 'checked' : '' ?>>
-
+        <input type="checkbox" name="destacado" value="1"
+            <?= $destacado ? 'checked' : '' ?>>
         Mostrar en "Cafés destacados de hoy"
-
     </label>
 
     <label class="flex items-center gap-2 text-sm font-semibold">
-
-        <input type="checkbox"
-               name="disponible"
-               value="1"
-               <?= $disponible ? 'checked' : '' ?>>
-
+        <input type="checkbox" name="disponible" value="1"
+            <?= $disponible ? 'checked' : '' ?>>
         Disponible en el menú
-
     </label>
 
     <label class="grid gap-1 text-sm font-semibold">
-
-        Imagen (JPG, PNG o WEBP, máximo 2MB)
-
-        <input type="file"
-               name="imagen"
-               accept="image/jpeg, image/png, image/webp"
-               class="text-xs font-normal"
-               required>
-
+        Imagen (JPG, PNG o WEBP, máximo 2 MB)
+        <input type="file" name="imagen"
+               accept="image/jpeg,image/png,image/webp"
+               class="text-xs font-normal" required>
     </label>
 
     <div class="flex gap-3">
 
         <button type="submit"
                 class="bg-moka text-crema rounded-xl px-5 py-2 text-sm font-semibold">
-
             Guardar producto
-
         </button>
 
-        <a href="index.php"
-           class="bg-durazno rounded-xl px-5 py-2 text-sm">
-
+        <a href="index.php" class="bg-durazno rounded-xl px-5 py-2 text-sm">
             Cancelar
-
         </a>
 
     </div>

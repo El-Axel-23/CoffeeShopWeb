@@ -1,74 +1,50 @@
 <?php
 
-// Validar la sesión del usuario
 require_once __DIR__ . '/../Login/sesion.php';
 
 verificarSesion('../Login/login.php');
 
-header('Cache-Control: no-store');
-
-// Conexión a la base de datos
 require_once __DIR__ . '/../config/conexion.php';
 
-// Obtener el ID del usuario
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+
 $idUsuario = (int) $_SESSION['id_usuario'];
 
-// Obtener los datos del usuario
-$sql = "SELECT nombre_completo, correo, telefono, fecha_registro
-        FROM usuarios
-        WHERE id_usuario = ? AND activo = 1";
+try {
 
-// Preparar la consulta
-$stmt = mysqli_prepare($conexion, $sql);
+    // Consultar los datos del usuario
+    $sql = "SELECT nombre_completo, correo, telefono, fecha_registro
+            FROM usuarios
+            WHERE id_usuario = ? AND activo = 1";
 
-if (!$stmt) {
+    $stmt = mysqli_prepare($conexion, $sql);
+    mysqli_stmt_bind_param($stmt, "i", $idUsuario);
+    mysqli_stmt_execute($stmt);
 
-    error_log('Error al preparar perfil: ' . mysqli_error($conexion));
+    $usuario = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+
+    mysqli_stmt_close($stmt);
+
+    // Comprobar que el usuario siga activo
+    if (!$usuario) {
+        finalizarSesion('../Login/login.php', 'usuario_inactivo');
+    }
+
+} catch (RuntimeException $e) {
+
+    error_log('Error al consultar perfil: ' . $e->getMessage());
 
     http_response_code(500);
     exit('No fue posible consultar el perfil.');
 }
 
-// Asignar el ID del usuario y ejecutar
-if (!mysqli_stmt_bind_param($stmt, "i", $idUsuario) ||
-    !mysqli_stmt_execute($stmt)) {
-
-    error_log('Error al consultar perfil: ' . mysqli_stmt_error($stmt));
-
-    mysqli_stmt_close($stmt);
-
-    http_response_code(500);
-    exit('No fue posible consultar el perfil.');
-}
-
-// Obtener los resultados
-$resultado = mysqli_stmt_get_result($stmt);
-
-if (!$resultado) {
-
-    error_log('Error al obtener perfil: ' . mysqli_stmt_error($stmt));
-
-    mysqli_stmt_close($stmt);
-
-    http_response_code(500);
-    exit('No fue posible obtener el perfil.');
-}
-
-// Obtener los datos del usuario
-$usuario = mysqli_fetch_assoc($resultado);
-
-// Liberar los resultados y cerrar la consulta
-mysqli_free_result($resultado);
-
-mysqli_stmt_close($stmt);
-
-// Comprobar que el usuario exista
-if (!$usuario) {
-
-    header('Location: ../index.php');
-
-    exit;
-}
+// Información del perfil
+$datos = [
+    'Nombre completo' => $usuario['nombre_completo'],
+    'Correo electrónico' => $usuario['correo'],
+    'Teléfono' => $usuario['telefono'] ?: 'No registrado',
+    'Fecha de registro' => date('d/m/Y', strtotime($usuario['fecha_registro']))
+];
 
 $base = '../';
 $titulo = 'Mi perfil';
@@ -81,63 +57,34 @@ include __DIR__ . '/../includes/header.php';
 
     <div class="flex items-center gap-4 mb-5">
 
-        <a href="../perfil.php" class="text-2xl">←</a>
+        <a href="../perfil.php" class="text-2xl" aria-label="Regresar">←</a>
 
         <h1 class="text-xl font-bold">Mi perfil</h1>
 
     </div>
 
     <p class="text-sm mb-5">
-
         Consulta y actualiza tu información personal.
-
     </p>
 
-    <div class="bg-durazno rounded-2xl p-4 mb-4">
+    <!-- Información del usuario -->
+    <div class="space-y-4 mb-5">
 
-        <p class="text-xs">Nombre completo</p>
+        <?php foreach ($datos as $etiqueta => $valor): ?>
 
-        <p class="font-semibold">
+            <div class="bg-durazno rounded-2xl p-4">
 
-            <?= htmlspecialchars($usuario['nombre_completo']) ?>
+                <p class="text-xs">
+                    <?= htmlspecialchars($etiqueta) ?>
+                </p>
 
-        </p>
+                <p class="font-semibold">
+                    <?= htmlspecialchars($valor) ?>
+                </p>
 
-    </div>
+            </div>
 
-    <div class="bg-durazno rounded-2xl p-4 mb-4">
-
-        <p class="text-xs">Correo electrónico</p>
-
-        <p class="font-semibold">
-
-            <?= htmlspecialchars($usuario['correo']) ?>
-
-        </p>
-
-    </div>
-
-    <div class="bg-durazno rounded-2xl p-4 mb-4">
-
-        <p class="text-xs">Teléfono</p>
-
-        <p class="font-semibold">
-
-            <?= htmlspecialchars($usuario['telefono'] ?: 'No registrado') ?>
-
-        </p>
-
-    </div>
-
-    <div class="bg-durazno rounded-2xl p-4 mb-5">
-
-        <p class="text-xs">Fecha de registro</p>
-
-        <p class="font-semibold">
-
-            <?= date('d/m/Y', strtotime($usuario['fecha_registro'])) ?>
-
-        </p>
+        <?php endforeach; ?>
 
     </div>
 

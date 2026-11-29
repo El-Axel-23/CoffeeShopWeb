@@ -1,16 +1,15 @@
 <?php
 
-// Validar la sesión
 require_once __DIR__ . '/../Login/sesion.php';
+verificarSesion('../Login/login.php', 'cliente');
 
-verificarSesion('../Login/login.php');
-
-// Importar la conexión
 require_once __DIR__ . '/../config/conexion.php';
 
-// Comprobar el método de envío
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
+// Validar método POST
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Allow: POST');
     http_response_code(405);
     exit('Solo se permite POST.');
 }
@@ -26,70 +25,35 @@ if (!isset($_SESSION['csrf_favoritos']) ||
     exit('Solicitud no válida.');
 }
 
-// Obtener los datos
-$idUsuario = $_SESSION['id_usuario'];
+// Obtener y validar los datos
+$idUsuario = (int) $_SESSION['id_usuario'];
+$idProducto = filter_input(INPUT_POST, 'id_producto', FILTER_VALIDATE_INT);
 
-$idProducto = filter_input(
-    INPUT_POST,
-    'id_producto',
-    FILTER_VALIDATE_INT
-);
-
-// Validar el producto
-if (!$idProducto || $idProducto <= 0) {
-
+if ($idProducto <= 0) {
     http_response_code(400);
     exit('Producto no válido.');
 }
 
 try {
+    // Eliminar favorito
+    $stmt = mysqli_prepare($conexion,
+        "DELETE FROM favoritos WHERE id_usuario = ? AND id_producto = ?");
 
-    // Eliminar el producto de favoritos
-    $sql = "DELETE FROM favoritos
-            WHERE id_usuario = ?
-            AND id_producto = ?";
-
-    // Preparar la consulta
-    $stmt = mysqli_prepare($conexion, $sql);
-
-    if (!$stmt) {
-
-        throw new RuntimeException(mysqli_error($conexion));
-    }
-
-    // Asignar los parámetros
-    mysqli_stmt_bind_param(
-        $stmt,
-        "ii",
-        $idUsuario,
-        $idProducto
-    );
-
-    // Ejecutar la consulta
-    if (!mysqli_stmt_execute($stmt)) {
-
-        $error = mysqli_stmt_error($stmt);
-
-        mysqli_stmt_close($stmt);
-
-        throw new RuntimeException($error);
-    }
-
-    // Cerrar la consulta
+    mysqli_stmt_bind_param($stmt, "ii", $idUsuario, $idProducto);
+    mysqli_stmt_execute($stmt);
     mysqli_stmt_close($stmt);
 
     $_SESSION['estado_favoritos'] = 'eliminado';
 
-} catch (RuntimeException $e) {
-
-    error_log(
-        'Error al eliminar favorito: ' . $e->getMessage()
-    );
-
+} catch (mysqli_sql_exception $e) {
+    error_log($e->getMessage());
     $_SESSION['estado_favoritos'] = 'error';
 }
 
-// Regresar a favoritos
-header('Location: favoritos.php', true, 303);
+// Regresar a la página de origen
+$ruta = ($_POST['origen'] ?? '') === 'catalogo'
+    ? '../index.php#menu'
+    : 'favoritos.php';
 
+header('Location: ' . $ruta, true, 303);
 exit;

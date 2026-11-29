@@ -1,377 +1,224 @@
 <?php
 
-// Validar la sesión
 require_once __DIR__ . '/../Login/sesion.php';
 
 verificarSesion('../Login/login.php');
 
-header('Cache-Control: no-store');
-
-// Importar la conexión
 require_once __DIR__ . '/../config/conexion.php';
 
-// Obtener el ID del usuario
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+
 $idUsuario = (int) $_SESSION['id_usuario'];
+$esPost = $_SERVER['REQUEST_METHOD'] === 'POST';
 
-// Consultar los datos actuales
-$sql = "SELECT nombre_completo, correo, telefono, contrasena_hash
-        FROM usuarios
-        WHERE id_usuario = ? AND activo = 1";
-
-// Preparar la consulta
-$stmt = mysqli_prepare($conexion, $sql);
-
-if (!$stmt) {
-
-    error_log('Error al preparar perfil: ' . mysqli_error($conexion));
-
-    http_response_code(500);
-    exit('No fue posible consultar el perfil.');
-}
-
-// Asignar el ID del usuario y ejecutar
-if (!mysqli_stmt_bind_param($stmt, "i", $idUsuario) ||
-    !mysqli_stmt_execute($stmt)) {
-
-    error_log('Error al consultar perfil: ' . mysqli_stmt_error($stmt));
-
-    mysqli_stmt_close($stmt);
-
-    http_response_code(500);
-    exit('No fue posible consultar el perfil.');
-}
-
-// Obtener los resultados
-$resultado = mysqli_stmt_get_result($stmt);
-
-if (!$resultado) {
-
-    error_log('Error al obtener perfil: ' . mysqli_stmt_error($stmt));
-
-    mysqli_stmt_close($stmt);
-
-    http_response_code(500);
-    exit('No fue posible obtener el perfil.');
-}
-
-$usuario = mysqli_fetch_assoc($resultado);
-
-mysqli_free_result($resultado);
-
-mysqli_stmt_close($stmt);
-
-// Comprobar que el usuario exista
-if (!$usuario) {
-
-    finalizarSesion('../Login/login.php', 'usuario_inactivo');
-
-    exit;
-}
+$error = '';
+$usuario = null;
+$transaccionActiva = false;
 
 // Generar token de seguridad
 if (!isset($_SESSION['csrf_perfil'])) {
-
     $_SESSION['csrf_perfil'] = bin2hex(random_bytes(32));
 }
 
-// Obtener los datos actuales
-$nombre = $usuario['nombre_completo'];
-$correo = $usuario['correo'];
-$telefono = $usuario['telefono'] ?? '';
-$error = '';
+try {
 
-$transaccionActiva = false;
+    // Iniciar transacción si se modificará el perfil
+    if ($esPost) {
+        mysqli_begin_transaction($conexion);
+        $transaccionActiva = true;
+    }
 
-// Recibir los datos del formulario
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // Consultar los datos actuales
+    $sql = "SELECT nombre_completo, correo, telefono, contrasena_hash
+            FROM usuarios
+            WHERE id_usuario = ? AND activo = 1";
 
-    $token = $_POST['csrf_token'] ?? '';
-    $nuevoNombre = $_POST['nombre_completo'] ?? '';
-    $nuevoCorreo = $_POST['correo'] ?? '';
-    $nuevoTelefono = $_POST['telefono'] ?? '';
-    $contrasena = $_POST['contrasena_actual'] ?? '';
+    if ($esPost) {
+        $sql .= " FOR UPDATE";
+    }
 
-    // Validar token de seguridad
-    if (!is_string($token) ||
-        !hash_equals($_SESSION['csrf_perfil'], $token)) {
+    $stmt = mysqli_prepare($conexion, $sql);
+    mysqli_stmt_bind_param($stmt, "i", $idUsuario);
+    mysqli_stmt_execute($stmt);
 
-        $error = 'Solicitud no válida. Intenta nuevamente.';
+    $usuario = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
 
-    } elseif (!is_string($nuevoNombre) ||
-              !is_string($nuevoCorreo) ||
-              !is_string($nuevoTelefono) ||
-              !is_string($contrasena)) {
+    mysqli_stmt_close($stmt);
 
-        $error = 'Los datos enviados no son válidos.';
+    // Comprobar que el usuario siga activo
+    if (!$usuario) {
 
-    } else {
+        if ($transaccionActiva) {
+            mysqli_rollback($conexion);
+        }
 
-        $nombre = trim($nuevoNombre);
-        $correo = trim($nuevoCorreo);
-        $telefono = trim($nuevoTelefono);
+        finalizarSesion('../Login/login.php', 'usuario_inactivo');
+    }
 
-        // Comprobar si cambió el correo
-        $cambioCorreo = strcasecmp(
-            $correo,
-            $usuario['correo']
-        ) !== 0;
+    // Comprobar que la contraseña no haya cambiado
+    $firmaActual = hash('sha256', $usuario['contrasena_hash'] ?? '');
 
-        // Validar nombre
-        if ($nombre === '' || mb_strlen($nombre) > 120) {
+    if (!hash_equals($_SESSION['firma_contrasena'], $firmaActual)) {
 
-            $error = 'Ingresa un nombre completo válido.';
+        if ($transaccionActiva) {
+            mysqli_rollback($conexion);
+        }
 
-        // Validar correo
-        } elseif (!filter_var($correo, FILTER_VALIDATE_EMAIL) ||
-                  strlen($correo) > 120) {
+        finalizarSesion('../Login/login.php', 'sesion_expirada');
+    }
 
-            $error = 'Ingresa un correo electrónico válido.';
+    // Datos actuales del usuario
+    $nombre = $usuario['nombre_completo'];
+    $correo = $usuario['correo'];
+    $telefono = $usuario['telefono'] ?? '';
 
-        // Validar teléfono
-        } elseif ($telefono !== '' &&
-                  !preg_match('/^\+?[0-9]{10,14}$/', $telefono)) {
+    // Procesar formulario
+    if ($esPost) {
 
-            $error = 'Ingresa un número de teléfono válido, sin espacios.';
+        $token = $_POST['csrf_token'] ?? '';
+        $nuevoNombre = $_POST['nombre_completo'] ?? '';
+        $nuevoCorreo = $_POST['correo'] ?? '';
+        $nuevoTelefono = $_POST['telefono'] ?? '';
+        $contrasena = $_POST['contrasena_actual'] ?? '';
 
-        // Comprobar contraseña si cambia el correo
-        } elseif ($cambioCorreo &&
-                  (!is_string($usuario['contrasena_hash']) ||
-                   !password_verify(
-                       $contrasena,
-                       $usuario['contrasena_hash']
-                   ))) {
+        // Validar token y datos recibidos
+        if (!is_string($token) ||
+            !hash_equals($_SESSION['csrf_perfil'], $token)) {
 
-            $error = 'La contraseña actual es incorrecta o no fue ingresada.';
+            $error = 'Solicitud no válida. Intenta nuevamente.';
+
+        } elseif (!is_string($nuevoNombre) ||
+                  !is_string($nuevoCorreo) ||
+                  !is_string($nuevoTelefono) ||
+                  !is_string($contrasena)) {
+
+            $error = 'Los datos enviados no son válidos.';
 
         } else {
 
-            try {
+            $nombre = trim($nuevoNombre);
+            $correo = trim($nuevoCorreo);
+            $telefono = trim($nuevoTelefono);
 
-                // Comprobar que el correo no pertenezca a otro usuario
-                $sql = "SELECT id_usuario FROM usuarios
-                        WHERE correo = ? AND id_usuario != ?";
+            // Comprobar si cambió el correo
+            $cambioCorreo = strcasecmp($correo, $usuario['correo']) !== 0;
+
+            // Validar información
+            if ($nombre === '' || mb_strlen($nombre, 'UTF-8') > 120) {
+                $error = 'Ingresa un nombre completo válido.';
+
+            } elseif (!filter_var($correo, FILTER_VALIDATE_EMAIL) ||
+                      strlen($correo) > 120) {
+
+                $error = 'Ingresa un correo electrónico válido.';
+
+            } elseif ($telefono !== '' &&
+                      !preg_match('/^\+?[0-9]{10,14}$/D', $telefono)) {
+
+                $error = 'Ingresa un número de teléfono válido, sin espacios.';
+
+            } elseif ($cambioCorreo &&
+                      (!is_string($usuario['contrasena_hash']) ||
+                       !password_verify($contrasena, $usuario['contrasena_hash']))) {
+
+                $error = 'La contraseña actual es incorrecta o no fue ingresada.';
+
+            } else {
+
+                // Conservar correo si únicamente cambian las mayúsculas
+                if (!$cambioCorreo) {
+                    $correo = $usuario['correo'];
+                }
+
+                $telefonoBD = $telefono === '' ? null : $telefono;
+
+                // Actualizar información del usuario
+                $sql = "UPDATE usuarios
+                        SET nombre_completo = ?, correo = ?, telefono = ?
+                        WHERE id_usuario = ? AND activo = 1";
 
                 $stmt = mysqli_prepare($conexion, $sql);
 
-                if (!$stmt) {
+                mysqli_stmt_bind_param($stmt, "sssi",
+                    $nombre, $correo, $telefonoBD, $idUsuario);
 
-                    throw new RuntimeException(
-                        mysqli_error($conexion)
-                    );
-                }
-
-                // Asignar los parámetros
-                if (!mysqli_stmt_bind_param(
-                        $stmt,
-                        "si",
-                        $correo,
-                        $idUsuario
-                    ) ||
-                    !mysqli_stmt_execute($stmt) ||
-                    !mysqli_stmt_store_result($stmt)) {
-
-                    $mensajeError = mysqli_stmt_error($stmt);
-
-                    mysqli_stmt_close($stmt);
-
-                    throw new RuntimeException($mensajeError);
-                }
-
-                // Comprobar si el correo ya existe
-                $correoExiste = mysqli_stmt_num_rows($stmt) > 0;
-
+                mysqli_stmt_execute($stmt);
                 mysqli_stmt_close($stmt);
 
-                if ($correoExiste) {
+                // Invalidar enlaces anteriores si cambia el correo
+                if ($cambioCorreo) {
 
-                    $error = 'Este correo ya está registrado por otro usuario.';
-
-                } else {
-
-                    // Iniciar transacción
-                    if (!mysqli_begin_transaction($conexion)) {
-
-                        throw new RuntimeException(
-                            mysqli_error($conexion)
-                        );
-                    }
-
-                    $transaccionActiva = true;
-
-                    // Guardar NULL si no se ingresó un teléfono
-                    $telefonoBD = $telefono === ''
-                        ? null : $telefono;
-
-                    // Actualizar los datos del usuario
-                    $sql = "UPDATE usuarios
-                            SET nombre_completo = ?,
-                                correo = ?,
-                                telefono = ?
-                            WHERE id_usuario = ? AND activo = 1";
+                    $sql = "UPDATE recuperacion_contrasena
+                            SET usado = 1
+                            WHERE id_usuario = ? AND usado = 0";
 
                     $stmt = mysqli_prepare($conexion, $sql);
-
-                    if (!$stmt) {
-
-                        throw new RuntimeException(
-                            mysqli_error($conexion)
-                        );
-                    }
-
-                    // Asignar los datos del usuario
-                    if (!mysqli_stmt_bind_param(
-                            $stmt,
-                            "sssi",
-                            $nombre,
-                            $correo,
-                            $telefonoBD,
-                            $idUsuario
-                        ) ||
-                        !mysqli_stmt_execute($stmt)) {
-
-                        $codigoError = mysqli_stmt_errno($stmt);
-
-                        $mensajeError = mysqli_stmt_error($stmt);
-
-                        mysqli_stmt_close($stmt);
-
-                        throw new RuntimeException(
-                            $mensajeError,
-                            $codigoError
-                        );
-                    }
-
+                    mysqli_stmt_bind_param($stmt, "i", $idUsuario);
+                    mysqli_stmt_execute($stmt);
                     mysqli_stmt_close($stmt);
-
-                    // Invalidar enlaces de recuperación anteriores
-                    if ($cambioCorreo) {
-
-                        $sql = "UPDATE recuperacion_contrasena
-                                SET usado = 1
-                                WHERE id_usuario = ?";
-
-                        $stmt = mysqli_prepare($conexion, $sql);
-
-                        if (!$stmt) {
-
-                            throw new RuntimeException(
-                                mysqli_error($conexion)
-                            );
-                        }
-
-                        if (!mysqli_stmt_bind_param(
-                                $stmt,
-                                "i",
-                                $idUsuario
-                            ) ||
-                            !mysqli_stmt_execute($stmt)) {
-
-                            $mensajeError = mysqli_stmt_error($stmt);
-
-                            mysqli_stmt_close($stmt);
-
-                            throw new RuntimeException($mensajeError);
-                        }
-
-                        mysqli_stmt_close($stmt);
-                    }
-
-                    // Confirmar los cambios
-                    if (!mysqli_commit($conexion)) {
-
-                        throw new RuntimeException(
-                            mysqli_error($conexion)
-                        );
-                    }
-
-                    $transaccionActiva = false;
-
-                    // Actualizar los datos de la sesión
-                    $_SESSION['nombre_completo'] = $nombre;
-
-                    $_SESSION['correo'] = $correo;
-
-                    // Eliminar el token utilizado
-                    unset($_SESSION['csrf_perfil']);
-
-                    // Regresar a la vista del perfil
-                    header('Location: index.php', true, 303);
-
-                    exit;
                 }
 
-            } catch (RuntimeException $e) {
+                // Confirmar cambios
+                mysqli_commit($conexion);
+                $transaccionActiva = false;
 
-                // Cancelar los cambios si ocurre un error
-                if ($transaccionActiva) {
+                // Actualizar sesión
+                $_SESSION['nombre_completo'] = $nombre;
+                $_SESSION['correo'] = $correo;
 
-                    mysqli_rollback($conexion);
-                }
+                unset($_SESSION['csrf_perfil']);
 
-                // Comprobar si el correo está duplicado
-                if ($e->getCode() === 1062) {
-
-                    $error = 'Este correo ya está registrado por otro usuario.';
-
-                } else {
-
-                    error_log(
-                        'Error al editar perfil: ' .
-                        $e->getMessage()
-                    );
-
-                    $error = 'No fue posible actualizar el perfil.';
-                }
+                header('Location: index.php', true, 303);
+                exit;
             }
         }
+
+        // Cancelar transacción si existen errores
+        if ($transaccionActiva) {
+            mysqli_rollback($conexion);
+            $transaccionActiva = false;
+        }
+    }
+
+} catch (RuntimeException $e) {
+
+    if ($transaccionActiva) {
+        mysqli_rollback($conexion);
+    }
+
+    if (!$usuario) {
+        error_log($e->getMessage());
+        http_response_code(500);
+        exit('No fue posible consultar el perfil.');
+    }
+
+    if ($e->getCode() === 1062) {
+        $error = 'Este correo ya está registrado por otro usuario.';
+    } else {
+        error_log('Error al editar perfil: ' . $e->getMessage());
+        $error = 'No fue posible actualizar el perfil.';
     }
 }
 
-// Conservar el correo original si ocurrió un error
+// Conservar correo original si ocurre un error
 if ($error !== '') {
-
     $correo = $usuario['correo'];
 }
 
-// Cargar la vista HTML
+// Cargar vista HTML
 $html = file_get_contents(__DIR__ . '/editar_perfil.html');
 
 if ($html === false || trim($html) === '') {
-
     http_response_code(500);
-
     exit('No fue posible cargar la vista de editar perfil.');
 }
 
-// Mostrar u ocultar el mensaje de error
-$claseError = $error === '' ? 'd-none' : '';
-
 // Enviar los datos a la vista
-$html = strtr($html, [
-
-    '{{nombre_completo}}' => htmlspecialchars(
-        $nombre, ENT_QUOTES, 'UTF-8'
-    ),
-
-    '{{correo}}' => htmlspecialchars(
-        $correo, ENT_QUOTES, 'UTF-8'
-    ),
-
-    '{{telefono}}' => htmlspecialchars(
-        $telefono, ENT_QUOTES, 'UTF-8'
-    ),
-
-    '{{csrf_token}}' => htmlspecialchars(
-        $_SESSION['csrf_perfil'], ENT_QUOTES, 'UTF-8'
-    ),
-
-    '{{clase_error}}' => $claseError,
-
-    '{{mensaje_error}}' => htmlspecialchars(
-        $error, ENT_QUOTES, 'UTF-8'
-    )
-
+echo strtr($html, [
+    '{{nombre_completo}}' => htmlspecialchars($nombre),
+    '{{correo}}' => htmlspecialchars($correo),
+    '{{telefono}}' => htmlspecialchars($telefono),
+    '{{csrf_token}}' => htmlspecialchars($_SESSION['csrf_perfil']),
+    '{{clase_error}}' => $error === '' ? 'd-none' : '',
+    '{{mensaje_error}}' => htmlspecialchars($error)
 ]);
-
-// Mostrar la vista
-echo $html;

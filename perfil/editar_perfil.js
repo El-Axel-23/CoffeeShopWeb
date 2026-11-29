@@ -1,104 +1,72 @@
-// Obtener los elementos del formulario
+// Elementos del formulario
 const formPerfil = document.getElementById('formPerfil');
 const nombre = document.getElementById('nombre_completo');
 const correo = document.getElementById('correo');
 const telefono = document.getElementById('telefono');
 const contrasena = document.getElementById('contrasena_actual');
-
 const mensajeError = document.getElementById('mensajeError');
 const btnMostrarContrasena = document.getElementById('btnMostrarContrasena');
 const iconoOjo = document.getElementById('iconoOjo');
 
-// Guardar el correo actual
+// Guardar correo actual
 const correoActual = correo.value.trim().toLowerCase();
 
 // Mostrar u ocultar contraseña
 function cambiarVisibilidad() {
+    const mostrar = contrasena.type === 'password';
 
-    if (contrasena.type === 'password') {
+    contrasena.type = mostrar ? 'text' : 'password';
+    iconoOjo.classList.toggle('bi-eye', mostrar);
+    iconoOjo.classList.toggle('bi-eye-slash', !mostrar);
 
-        contrasena.type = 'text';
-        iconoOjo.classList.replace('bi-eye-slash', 'bi-eye');
-        btnMostrarContrasena.setAttribute('aria-label', 'Ocultar contraseña');
-
-    } else {
-
-        contrasena.type = 'password';
-        iconoOjo.classList.replace('bi-eye', 'bi-eye-slash');
-        btnMostrarContrasena.setAttribute('aria-label', 'Mostrar contraseña');
-    }
-}
-
-// Mostrar mensaje de error
-function mostrarError(mensaje) {
-
-    mensajeError.textContent = mensaje;
-    mensajeError.classList.remove('d-none');
-}
-
-// Ocultar mensaje de error
-function ocultarError() {
-
-    mensajeError.textContent = '';
-    mensajeError.classList.add('d-none');
+    btnMostrarContrasena.setAttribute('aria-label',
+        mostrar ? 'Ocultar contraseña' : 'Mostrar contraseña');
 }
 
 // Validar formulario
 function validarFormulario(evento) {
 
-    ocultarError();
+    mensajeError.classList.add('d-none');
 
-    const valorNombre = nombre.value.trim();
-    const valorCorreo = correo.value.trim();
-    const valorTelefono = telefono.value.trim();
+    nombre.value = nombre.value.trim();
+    correo.value = correo.value.trim();
+    telefono.value = telefono.value.trim();
+
+    let error = '';
+    let campo = null;
 
     // Validar nombre
-    if (valorNombre === '' || valorNombre.length > 120) {
-
-        evento.preventDefault();
-        mostrarError('Ingresa un nombre completo válido.');
-        nombre.focus();
-        return;
-    }
+    if (!nombre.value || nombre.value.length > 120) {
+        error = 'Ingresa un nombre completo válido.';
+        campo = nombre;
 
     // Validar correo
-    const expresionCorreo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    } else if (!correo.validity.valid || correo.value.length > 120) {
+        error = 'Ingresa un correo electrónico válido.';
+        campo = correo;
 
-    if (!expresionCorreo.test(valorCorreo) || valorCorreo.length > 120) {
+    // Validar teléfono
+    } else if (telefono.value && !/^\+?[0-9]{10,14}$/.test(telefono.value)) {
+        error = 'Ingresa un número de teléfono válido, sin espacios.';
+        campo = telefono;
 
-        evento.preventDefault();
-        mostrarError('Ingresa un correo electrónico válido.');
-        correo.focus();
-        return;
+    // Comprobar si cambió el correo
+    } else if (correo.value.toLowerCase() !== correoActual &&
+               !contrasena.value.trim()) {
+
+        error = 'Ingresa tu contraseña actual para cambiar el correo.';
+        campo = contrasena;
     }
 
-    // Validar teléfono si fue ingresado
-    const expresionTelefono = /^\+?[0-9]{10,14}$/;
-
-    if (valorTelefono !== '' && !expresionTelefono.test(valorTelefono)) {
-
+    // Mostrar error
+    if (error !== '') {
         evento.preventDefault();
-        mostrarError('Ingresa un número de teléfono válido, sin espacios.');
-        telefono.focus();
-        return;
+        mensajeError.textContent = error;
+        mensajeError.classList.remove('d-none');
+        campo.focus();
     }
-
-    // Solicitar contraseña si cambia el correo
-    if (valorCorreo.toLowerCase() !== correoActual &&
-        contrasena.value.trim() === '') {
-
-        evento.preventDefault();
-        mostrarError('Ingresa tu contraseña actual para cambiar el correo.');
-        contrasena.focus();
-        return;
-    }
-
-    nombre.value = valorNombre;
-    correo.value = valorCorreo;
-    telefono.value = valorTelefono;
 }
 
 // Eventos
 btnMostrarContrasena.addEventListener('click', cambiarVisibilidad);
-
 formPerfil.addEventListener('submit', validarFormulario);

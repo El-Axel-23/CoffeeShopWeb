@@ -1,16 +1,15 @@
 <?php
 
-// Validar la sesión
 require_once __DIR__ . '/../Login/sesion.php';
+verificarSesion('../Login/login.php', 'cliente');
 
-verificarSesion('../Login/login.php');
-
-// Importar la conexión
 require_once __DIR__ . '/../config/conexion.php';
 
-// Comprobar el método de envío
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
+// Validar método POST
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Allow: POST');
     http_response_code(405);
     exit('Solo se permite POST.');
 }
@@ -27,146 +26,41 @@ if (!isset($_SESSION['csrf_favoritos']) ||
 }
 
 // Obtener los datos
-$idUsuario = $_SESSION['id_usuario'];
+$idUsuario = (int) $_SESSION['id_usuario'];
+$idProducto = filter_input(INPUT_POST, 'id_producto', FILTER_VALIDATE_INT);
 
-$idProducto = filter_input(
-    INPUT_POST,
-    'id_producto',
-    FILTER_VALIDATE_INT
-);
-
-// Validar el producto
 if (!$idProducto || $idProducto <= 0) {
-
     http_response_code(400);
     exit('Producto no válido.');
 }
 
 try {
 
-    // Comprobar que el producto exista y esté disponible
-    $sql = "SELECT id_producto
-            FROM productos
-            WHERE id_producto = ?
-            AND disponible = 1";
+    // Agregar únicamente productos disponibles
+    $sql = "INSERT INTO favoritos (id_usuario, id_producto)
+            SELECT ?, id_producto FROM productos
+            WHERE id_producto = ? AND disponible = 1";
 
     $stmt = mysqli_prepare($conexion, $sql);
+    mysqli_stmt_bind_param($stmt, "ii", $idUsuario, $idProducto);
+    mysqli_stmt_execute($stmt);
 
-    if (!$stmt) {
-
-        throw new RuntimeException(mysqli_error($conexion));
-    }
-
-    mysqli_stmt_bind_param($stmt, "i", $idProducto);
-
-    if (!mysqli_stmt_execute($stmt) ||
-        !mysqli_stmt_store_result($stmt)) {
-
-        $error = mysqli_stmt_error($stmt);
-
-        mysqli_stmt_close($stmt);
-
-        throw new RuntimeException($error);
-    }
-
-    $existeProducto = mysqli_stmt_num_rows($stmt) > 0;
+    $_SESSION['estado_favoritos'] = mysqli_stmt_affected_rows($stmt) > 0
+        ? 'agregado' : 'error';
 
     mysqli_stmt_close($stmt);
 
-    if (!$existeProducto) {
+} catch (mysqli_sql_exception $e) {
 
-        $_SESSION['estado_favoritos'] = 'error';
-
-    } else {
-
-        // Comprobar si ya está en favoritos
-        $sql = "SELECT id_producto
-                FROM favoritos
-                WHERE id_usuario = ?
-                AND id_producto = ?";
-
-        $stmt = mysqli_prepare($conexion, $sql);
-
-        if (!$stmt) {
-
-            throw new RuntimeException(mysqli_error($conexion));
-        }
-
-        mysqli_stmt_bind_param(
-            $stmt,
-            "ii",
-            $idUsuario,
-            $idProducto
-        );
-
-        if (!mysqli_stmt_execute($stmt) ||
-            !mysqli_stmt_store_result($stmt)) {
-
-            $error = mysqli_stmt_error($stmt);
-
-            mysqli_stmt_close($stmt);
-
-            throw new RuntimeException($error);
-        }
-
-        $existeFavorito = mysqli_stmt_num_rows($stmt) > 0;
-
-        mysqli_stmt_close($stmt);
-
-        if (!$existeFavorito) {
-
-            // Agregar producto a favoritos
-            $sql = "INSERT INTO favoritos (
-                        id_usuario,
-                        id_producto
-                    ) VALUES (?, ?)";
-
-            $stmt = mysqli_prepare($conexion, $sql);
-
-            if (!$stmt) {
-
-                throw new RuntimeException(mysqli_error($conexion));
-            }
-
-            mysqli_stmt_bind_param(
-                $stmt,
-                "ii",
-                $idUsuario,
-                $idProducto
-            );
-
-            if (!mysqli_stmt_execute($stmt)) {
-
-                $codigoError = mysqli_stmt_errno($stmt);
-                $error = mysqli_stmt_error($stmt);
-
-                mysqli_stmt_close($stmt);
-
-                // Evitar errores por favoritos duplicados
-                if ($codigoError != 1062) {
-
-                    throw new RuntimeException($error);
-                }
-
-            } else {
-
-                mysqli_stmt_close($stmt);
-            }
-        }
-
+    // Evitar favoritos duplicados
+    if ($e->getCode() === 1062) {
         $_SESSION['estado_favoritos'] = 'agregado';
+    } else {
+        error_log($e->getMessage());
+        $_SESSION['estado_favoritos'] = 'error';
     }
-
-} catch (RuntimeException $e) {
-
-    error_log(
-        'Error al agregar favorito: ' . $e->getMessage()
-    );
-
-    $_SESSION['estado_favoritos'] = 'error';
 }
 
 // Regresar al catálogo
 header('Location: ../index.php#menu', true, 303);
-
 exit;

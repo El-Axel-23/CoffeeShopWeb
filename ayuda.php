@@ -1,65 +1,41 @@
 <?php
 
-session_start();
-
-// Conexión a la base de datos
+require_once __DIR__ . '/Login/sesion.php';
 require_once __DIR__ . '/config/conexion.php';
 
-// Consultar las preguntas frecuentes
-$sqlPreguntas = "SELECT pregunta, respuesta
-                 FROM preguntas_frecuentes
-                 ORDER BY orden";
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
-$resultadoPreguntas = mysqli_query(
-    $conexion,
-    $sqlPreguntas
-);
-
-// Validar la consulta
-if (!$resultadoPreguntas) {
-
-    error_log(
-        'Error al consultar preguntas: ' .
-        mysqli_error($conexion)
-    );
-
-    http_response_code(500);
-    exit('No fue posible consultar las preguntas frecuentes.');
+// Validar sesión si el usuario está autenticado
+if (isset($_SESSION['id_usuario'])) {
+    verificarSesion('Login/login.php');
 }
 
-$resPreguntas = [];
+try {
 
-// Obtener las preguntas frecuentes
-while ($pregunta = mysqli_fetch_assoc($resultadoPreguntas)) {
+    // Consultar preguntas frecuentes
+    $sql = "SELECT pregunta, respuesta
+            FROM preguntas_frecuentes ORDER BY orden";
 
-    $resPreguntas[] = $pregunta;
-}
+    $resultado = mysqli_query($conexion, $sql);
+    $resPreguntas = mysqli_fetch_all($resultado, MYSQLI_ASSOC);
+    mysqli_free_result($resultado);
 
-mysqli_free_result($resultadoPreguntas);
-
-// Consultar la información de contacto
-$sqlCafe = "SELECT telefono, correo
+    // Consultar información de contacto
+    $sql = "SELECT telefono, correo
             FROM cafeteria_info
             ORDER BY id_cafeteria LIMIT 1";
 
-$resCafe = mysqli_query($conexion, $sqlCafe);
+    $resultado = mysqli_query($conexion, $sql);
+    $cafe = mysqli_fetch_assoc($resultado);
+    mysqli_free_result($resultado);
 
-// Validar la consulta
-if (!$resCafe) {
+} catch (RuntimeException $e) {
 
-    error_log(
-        'Error al consultar la cafetería: ' .
-        mysqli_error($conexion)
-    );
+    error_log('Error al consultar ayuda: ' . $e->getMessage());
 
     http_response_code(500);
-    exit('No fue posible consultar la información de contacto.');
+    exit('No fue posible consultar la información de ayuda.');
 }
-
-// Obtener los datos de la cafetería
-$cafe = mysqli_fetch_assoc($resCafe);
-
-mysqli_free_result($resCafe);
 
 $titulo = 'Ayuda';
 
@@ -71,9 +47,7 @@ include __DIR__ . '/includes/header.php';
 
     <div class="flex items-center gap-4 mb-5">
 
-        <a href="index.php"
-           onclick="history.back(); return false;"
-           class="text-2xl leading-none"
+        <a href="index.php" class="text-2xl leading-none"
            aria-label="Regresar">←</a>
 
         <h1 class="text-xl font-bold">Ayuda</h1>
@@ -81,66 +55,50 @@ include __DIR__ . '/includes/header.php';
     </div>
 
     <!-- Preguntas frecuentes -->
-
     <div class="grid gap-3">
 
-        <?php if (count($resPreguntas) > 0): ?>
+        <?php foreach ($resPreguntas as $p): ?>
 
-            <?php foreach ($resPreguntas as $p): ?>
+            <details class="bg-durazno rounded-2xl p-4">
 
-                <details class="bg-durazno rounded-2xl p-4">
+                <summary class="cursor-pointer text-sm font-semibold">
+                    <?= htmlspecialchars($p['pregunta']) ?>
+                </summary>
 
-                    <summary class="cursor-pointer text-sm font-semibold">
+                <p class="mt-3 text-sm">
+                    <?= htmlspecialchars($p['respuesta']) ?>
+                </p>
 
-                        <?= htmlspecialchars($p['pregunta']) ?>
+            </details>
 
-                    </summary>
+        <?php endforeach; ?>
 
-                    <p class="mt-3 text-sm">
-
-                        <?= htmlspecialchars($p['respuesta']) ?>
-
-                    </p>
-
-                </details>
-
-            <?php endforeach; ?>
-
-        <?php else: ?>
+        <?php if (!$resPreguntas): ?>
 
             <p class="text-sm">
-
                 Todavía no hay preguntas frecuentes.
-
             </p>
 
         <?php endif; ?>
 
     </div>
 
-    <!-- Contacto -->
-
-    <?php if ($cafe): ?>
+    <!-- Información de contacto -->
+    <?php if ($cafe && ($cafe['telefono'] || $cafe['correo'])): ?>
 
         <div class="bg-durazno rounded-2xl p-4 mt-5 grid gap-3">
 
-            <h2 class="text-base font-bold">
-
-                ¿Necesitas ayuda?
-
-            </h2>
+            <h2 class="text-base font-bold">¿Necesitas ayuda?</h2>
 
             <?php if ($cafe['telefono']): ?>
 
                 <p class="text-sm flex gap-3">
 
-                    <span>📞</span>
+                    <i class="bi bi-telephone"></i>
 
                     <a href="tel:<?= htmlspecialchars($cafe['telefono']) ?>"
                        class="hover:underline">
-
                         <?= htmlspecialchars($cafe['telefono']) ?>
-
                     </a>
 
                 </p>
@@ -151,13 +109,11 @@ include __DIR__ . '/includes/header.php';
 
                 <p class="text-sm flex gap-3">
 
-                    <span>✉️</span>
+                    <i class="bi bi-envelope"></i>
 
                     <a href="mailto:<?= htmlspecialchars($cafe['correo']) ?>"
                        class="hover:underline">
-
                         <?= htmlspecialchars($cafe['correo']) ?>
-
                     </a>
 
                 </p>

@@ -27,40 +27,76 @@
                         data-bs-toggle="collapse" data-bs-target="#menuNavegacion"
                         aria-controls="menuNavegacion" aria-expanded="false"
                         aria-label="Abrir menú">
+
                     <span class="navbar-toggler-icon"></span>
+
                 </button>
 
                 <div class="collapse navbar-collapse" id="menuNavegacion">
 
                     <ul class="navbar-nav me-auto">
+
                         <li class="nav-item">
                             <a class="nav-link" href="../index.php">Inicio</a>
                         </li>
+
                         <li class="nav-item">
                             <a class="nav-link" href="../index.php#menu">Menú</a>
                         </li>
+
                         <li class="nav-item">
-                            <a class="nav-link enlace-activo" href="favoritos.php" aria-current="page">Favoritos</a>
+                            <a class="nav-link text-nowrap" href="../quienes_somos.php">
+                                Quiénes somos
+                            </a>
                         </li>
+
                         <li class="nav-item">
-                            <a class="nav-link" href="../Pedidos/mis_pedidos.php">Mis pedidos</a>
+                            <a class="nav-link enlace-activo" href="favoritos.php"
+                               aria-current="page">
+                                Favoritos
+                            </a>
                         </li>
+
+                        <li class="nav-item">
+                            <a class="nav-link text-nowrap" href="../Pedidos/mis_pedidos.php">
+                                Mis pedidos
+                            </a>
+                        </li>
+
                         <li class="nav-item">
                             <a class="nav-link" href="../ubicacion.php">Ubicación</a>
                         </li>
+
                         <li class="nav-item">
                             <a class="nav-link" href="../ayuda.php">Ayuda</a>
                         </li>
+
                         <li class="nav-item">
-                            <a class="nav-link" href="../carrito/index.php">Carrito ({{cantidad_carrito}})</a>
+                            <a class="nav-link text-nowrap" href="../carrito/index.php">
+                                Carrito ({{cantidad_carrito}})
+                            </a>
                         </li>
+
                     </ul>
 
+                    <!-- Iconos del usuario -->
                     <div class="iconos-nav">
-                        <i class="bi bi-bell"></i>
-                        <a href="../perfil.php" class="icono-perfil" aria-label="Mi perfil">
-                            {{iniciales}}
+
+                        <a href="../Notificaciones/notificaciones.php"
+                           class="text-reset text-decoration-none"
+                           aria-label="Notificaciones">
+
+                            <i class="bi bi-bell"></i>
+
                         </a>
+
+                        <a href="../perfil.php" class="icono-perfil"
+                           aria-label="Mi perfil">
+
+                            {{iniciales}}
+
+                        </a>
+
                     </div>
 
                 </div>
@@ -74,12 +110,14 @@
 
             <h1>Mis favoritos</h1>
 
+            <!-- Mensaje de estado -->
             <div id="mensaje" class="alert {{tipo_mensaje}} {{clase_mensaje}}" role="status">
                 {{mensaje}}
             </div>
 
             <!-- Favoritos vacíos -->
             <div class="favoritos-vacios {{clase_vacio}}">
+
                 <div class="icono-corazon">
                     <i class="bi bi-heart"></i>
                 </div>
@@ -88,7 +126,10 @@
 
                 <p>Toca el corazón en tus bebidas preferidas para guardarlas aquí.</p>
 
-                <a href="../index.php#menu" class="btn boton-menu">VER MENÚ</a>
+                <a href="../index.php#menu" class="btn boton-menu">
+                    VER MENÚ
+                </a>
+
             </div>
 
             <!-- Productos favoritos -->
@@ -101,19 +142,28 @@
 
     <!-- Pie de página -->
     <footer class="pie-pagina">
+
         <div class="container d-flex flex-wrap justify-content-between align-items-center">
 
             <span>Coffee Shop · Un momento delicioso en cada sorbo</span>
 
-            <div class="enlaces-footer">
+            <div class="enlaces-footer d-flex flex-wrap align-items-center">
+
                 <a href="../index.php#menu">Menú</a>
                 <span>·</span>
+
+                <a href="../quienes_somos.php">Quiénes somos</a>
+                <span>·</span>
+
                 <a href="../ubicacion.php">Ubicación</a>
                 <span>·</span>
+
                 <a href="../ayuda.php">Ayuda</a>
+
             </div>
 
         </div>
+
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>

@@ -2,20 +2,27 @@
 
 require_once __DIR__ . '/Login/sesion.php';
 
-if (isset($_SESSION['id_usuario'])) {
-    verificarSesion('Login/login.php');
+header('Cache-Control: no-store');
+
+$metodo = $_SERVER['REQUEST_METHOD'];
+$esPost = $metodo === 'POST';
+
+if ($metodo !== 'GET' && !$esPost) {
+    header('Allow: GET, POST');
+    http_response_code(405);
+    exit('Método no permitido.');
 }
 
-require_once __DIR__ . '/config/conexion.php';
-
-mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
-
-header('Cache-Control: no-store');
+// Validar sesión y permisos
+if ($esPost) {
+    verificarSesion('Login/login.php', 'cliente');
+} elseif (isset($_SESSION['id_usuario'])) {
+    verificarSesion('Login/login.php');
+}
 
 $idProducto = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 $idUsuario = (int) ($_SESSION['id_usuario'] ?? 0);
 $esCliente = $idUsuario > 0 && ($_SESSION['rol'] ?? '') === 'cliente';
-$esPost = $_SERVER['REQUEST_METHOD'] === 'POST';
 
 $error = '';
 $esFavorito = false;
@@ -28,34 +35,37 @@ if (!$idProducto || $idProducto <= 0) {
     exit;
 }
 
-// Generar tokens de seguridad
-if ($esCliente) {
-
-    if (!isset($_SESSION['csrf_favoritos'])) {
-        $_SESSION['csrf_favoritos'] = bin2hex(random_bytes(32));
-    }
-
-    if (!isset($_SESSION['csrf_carrito'])) {
-        $_SESSION['csrf_carrito'] = bin2hex(random_bytes(32));
-    }
-}
-
-// Validar acceso al carrito
+// Validar token antes de agregar al carrito
 if ($esPost) {
 
-    verificarSesion('Login/login.php', 'cliente');
-
     $token = $_POST['csrf_token'] ?? '';
+    $tokenSesion = $_SESSION['csrf_carrito'] ?? '';
 
-    if (!is_string($token) ||
-        !hash_equals($_SESSION['csrf_carrito'] ?? '', $token)) {
+    if (!is_string($token) || !is_string($tokenSesion) ||
+        $tokenSesion === '' || !hash_equals($tokenSesion, $token)) {
 
         http_response_code(403);
         exit('Solicitud no válida.');
     }
 }
 
+// Generar tokens de seguridad
+if ($esCliente) {
+
+    if (empty($_SESSION['csrf_favoritos'])) {
+        $_SESSION['csrf_favoritos'] = bin2hex(random_bytes(32));
+    }
+
+    if (empty($_SESSION['csrf_carrito'])) {
+        $_SESSION['csrf_carrito'] = bin2hex(random_bytes(32));
+    }
+}
+
 try {
+
+    require_once __DIR__ . '/config/conexion.php';
+
+    mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
     // Iniciar transacción al agregar al carrito
     if ($esPost) {
@@ -75,13 +85,18 @@ try {
 
         mysqli_stmt_close($stmt);
 
+        $firmaSesion = $_SESSION['firma_contrasena'] ?? '';
+
         if (!$usuario ||
             (int) $usuario['activo'] !== 1 ||
             $usuario['rol'] !== 'cliente' ||
-            !hash_equals($_SESSION['firma_contrasena'],
+            !is_string($firmaSesion) ||
+            !hash_equals($firmaSesion,
                 hash('sha256', $usuario['contrasena_hash'] ?? ''))) {
 
             mysqli_rollback($conexion);
+            $transaccionActiva = false;
+
             finalizarSesion('Login/login.php', 'sesion_expirada');
         }
     }
@@ -96,6 +111,7 @@ try {
     }
 
     $stmt = mysqli_prepare($conexion, $sql);
+
     mysqli_stmt_bind_param($stmt, "i", $idProducto);
     mysqli_stmt_execute($stmt);
 
@@ -106,10 +122,12 @@ try {
     if (!$producto) {
 
         if ($transaccionActiva) {
+
             mysqli_rollback($conexion);
+            $transaccionActiva = false;
         }
 
-        header('Location: index.php#menu');
+        header('Location: index.php#menu', true, 303);
         exit;
     }
 
@@ -125,12 +143,14 @@ try {
     }
 
     $stmt = mysqli_prepare($conexion, $sql);
+
     mysqli_stmt_bind_param($stmt, "i", $idProducto);
     mysqli_stmt_execute($stmt);
 
     $resultado = mysqli_stmt_get_result($stmt);
 
     while ($opcion = mysqli_fetch_assoc($resultado)) {
+
         $grupos[$opcion['tipo']][$opcion['id_opcion']] = $opcion;
     }
 
@@ -160,7 +180,10 @@ try {
 
         // Validar grupos de personalización
         if (!is_array($seleccion) || array_diff_key($seleccion, $grupos)) {
-            throw new DomainException('Las opciones seleccionadas no son válidas.');
+
+            throw new DomainException(
+                'Las opciones seleccionadas no son válidas.'
+            );
         }
 
         foreach ($grupos as $tipo => $opciones) {
@@ -173,13 +196,19 @@ try {
             }
 
             if (!is_array($valores)) {
-                throw new DomainException('Selecciona opciones válidas.');
+
+                throw new DomainException(
+                    'Selecciona opciones válidas.'
+                );
             }
 
             foreach ($valores as $valor) {
 
                 if (!is_string($valor) || !ctype_digit($valor)) {
-                    throw new DomainException('Selecciona las personalizaciones requeridas.');
+
+                    throw new DomainException(
+                        'Selecciona las personalizaciones requeridas.'
+                    );
                 }
 
                 $idOpcion = (int) $valor;
@@ -187,7 +216,9 @@ try {
                 if (!isset($opciones[$idOpcion]) ||
                     isset($seleccionadas[$idOpcion])) {
 
-                    throw new DomainException('Una opción seleccionada no es válida.');
+                    throw new DomainException(
+                        'Una opción seleccionada no es válida.'
+                    );
                 }
 
                 $seleccionadas[$idOpcion] = true;
@@ -210,7 +241,8 @@ try {
         // Registrar personalizaciones
         $stmt = mysqli_prepare($conexion,
             "INSERT INTO carrito_item_opciones
-             (id_item, id_opcion) VALUES (?, ?)");
+             (id_item, id_opcion)
+             VALUES (?, ?)");
 
         foreach ($seleccionadas as $idOpcion => $valor) {
 
@@ -220,9 +252,12 @@ try {
 
         mysqli_stmt_close($stmt);
 
+        // Confirmar cambios
         mysqli_commit($conexion);
+
         $transaccionActiva = false;
 
+        // Redirigir al carrito
         header('Location: carrito/index.php', true, 303);
         exit;
     }
@@ -233,12 +268,24 @@ try {
         mysqli_rollback($conexion);
     }
 
+    http_response_code(400);
+
     $error = $e->getMessage();
 
 } catch (Throwable $e) {
 
     if ($transaccionActiva) {
-        mysqli_rollback($conexion);
+
+        try {
+
+            mysqli_rollback($conexion);
+
+        } catch (Throwable $errorRollback) {
+
+            error_log(
+                'Error al revertir carrito: ' . $errorRollback->getMessage()
+            );
+        }
     }
 
     error_log('Error al personalizar producto: ' . $e->getMessage());
@@ -265,8 +312,10 @@ include __DIR__ . '/includes/header.php';
 
     <a href="index.php#menu"
        class="text-xs text-secundario hover:text-cafe mb-5 inline-block">
+
         <i class="bi bi-arrow-left"></i>
         Menú / Personalización
+
     </a>
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
@@ -284,7 +333,9 @@ include __DIR__ . '/includes/header.php';
             <?php else: ?>
 
                 <div class="absolute inset-0 flex items-center justify-center text-6xl">
+
                     <i class="bi bi-cup-hot"></i>
+
                 </div>
 
             <?php endif; ?>
@@ -296,12 +347,17 @@ include __DIR__ . '/includes/header.php';
                       action="Favoritos/<?= $esFavorito ? 'eliminar_favorito.php' : 'agregar_favorito.php' ?>"
                       class="absolute top-3 right-3">
 
-                    <input type="hidden" name="id_producto" value="<?= $idProducto ?>">
+                    <input type="hidden"
+                           name="id_producto"
+                           value="<?= $idProducto ?>">
 
-                    <input type="hidden" name="csrf_token"
+                    <input type="hidden"
+                           name="csrf_token"
                            value="<?= htmlspecialchars($_SESSION['csrf_favoritos']) ?>">
 
-                    <input type="hidden" name="origen" value="catalogo">
+                    <input type="hidden"
+                           name="origen"
+                           value="catalogo">
 
                     <button type="submit"
                             aria-label="<?= $esFavorito ? 'Quitar favorito' : 'Agregar favorito' ?>"
@@ -333,23 +389,32 @@ include __DIR__ . '/includes/header.php';
             <div class="flex items-start justify-between gap-3">
 
                 <h1 class="text-lg font-bold">
+
                     <?= htmlspecialchars($producto['nombre']) ?>
+
                 </h1>
 
                 <span class="font-bold text-sm whitespace-nowrap">
+
                     $<?= number_format($producto['precio'], 2) ?>
+
                 </span>
 
             </div>
 
             <p class="text-sm leading-relaxed">
+
                 <?= htmlspecialchars($producto['descripcion'] ?? '') ?>
+
             </p>
 
+            <!-- Mensajes de error -->
             <?php if ($error !== ''): ?>
 
                 <p class="text-sm text-red-600" role="alert">
+
                     <?= htmlspecialchars($error) ?>
+
                 </p>
 
             <?php endif; ?>
@@ -361,14 +426,17 @@ include __DIR__ . '/includes/header.php';
 
                 <?php if ($esCliente): ?>
 
-                    <input type="hidden" name="csrf_token"
+                    <input type="hidden"
+                           name="csrf_token"
                            value="<?= htmlspecialchars($_SESSION['csrf_carrito']) ?>">
 
                 <?php endif; ?>
 
                 <?php if ($grupos): ?>
 
-                    <h2 class="font-semibold text-sm">Personalización</h2>
+                    <h2 class="font-semibold text-sm">
+                        Personalización
+                    </h2>
 
                 <?php endif; ?>
 
@@ -377,7 +445,9 @@ include __DIR__ . '/includes/header.php';
                     <fieldset>
 
                         <legend class="block text-xs font-semibold mb-2">
+
                             <?= htmlspecialchars($tipos[$tipo] ?? $tipo) ?>
+
                         </legend>
 
                         <div class="flex flex-wrap gap-2 text-xs">
@@ -435,7 +505,9 @@ include __DIR__ . '/includes/header.php';
                 <?php else: ?>
 
                     <p class="text-sm text-secundario">
+
                         Solo los clientes pueden realizar compras.
+
                     </p>
 
                 <?php endif; ?>

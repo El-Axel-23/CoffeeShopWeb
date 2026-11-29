@@ -1,6 +1,6 @@
 <?php
 
-$base = htmlspecialchars($base ?? '', ENT_QUOTES, 'UTF-8');
+$rutaBase = htmlspecialchars($base ?? '', ENT_QUOTES, 'UTF-8');
 
 ?>
 
@@ -15,21 +15,27 @@ $base = htmlspecialchars($base ?? '', ENT_QUOTES, 'UTF-8');
                 Coffee Shop · Un momento delicioso en cada sorbo
             </span>
 
-            <div class="flex items-center gap-4">
+            <div class="flex flex-wrap items-center justify-center gap-4">
 
-                <a href="<?= $base ?>index.php#menu" class="hover:text-cafe hover:underline">
+                <a href="<?= $rutaBase ?>index.php#menu" class="hover:text-cafe hover:underline">
                     Menú
                 </a>
 
                 <span>·</span>
 
-                <a href="<?= $base ?>ubicacion.php" class="hover:text-cafe hover:underline">
+                <a href="<?= $rutaBase ?>quienes_somos.php" class="hover:text-cafe hover:underline">
+                    Quiénes somos
+                </a>
+
+                <span>·</span>
+
+                <a href="<?= $rutaBase ?>ubicacion.php" class="hover:text-cafe hover:underline">
                     Ubicación
                 </a>
 
                 <span>·</span>
 
-                <a href="<?= $base ?>ayuda.php" class="hover:text-cafe hover:underline">
+                <a href="<?= $rutaBase ?>ayuda.php" class="hover:text-cafe hover:underline">
                     Ayuda
                 </a>
 

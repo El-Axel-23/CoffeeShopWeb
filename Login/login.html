@@ -27,41 +27,57 @@
                         data-bs-toggle="collapse" data-bs-target="#menuNavegacion"
                         aria-controls="menuNavegacion" aria-expanded="false"
                         aria-label="Abrir menú">
+
                     <span class="navbar-toggler-icon"></span>
+
                 </button>
 
                 <div class="collapse navbar-collapse" id="menuNavegacion">
 
                     <ul class="navbar-nav me-auto">
+
                         <li class="nav-item">
                             <a class="nav-link" href="../index.php">Inicio</a>
                         </li>
+
                         <li class="nav-item">
                             <a class="nav-link" href="../index.php#menu">Menú</a>
                         </li>
+
+                        <li class="nav-item">
+                            <a class="nav-link text-nowrap" href="../quienes_somos.php">Quiénes somos</a>
+                        </li>
+
                         <li class="nav-item">
                             <a class="nav-link" href="../Favoritos/favoritos.php">Favoritos</a>
                         </li>
+
                         <li class="nav-item">
-                            <a class="nav-link" href="../Pedidos/mis_pedidos.php">Mis pedidos</a>
+                            <a class="nav-link text-nowrap" href="../Pedidos/mis_pedidos.php">Mis pedidos</a>
                         </li>
+
                         <li class="nav-item">
                             <a class="nav-link" href="../ubicacion.php">Ubicación</a>
                         </li>
+
                         <li class="nav-item">
                             <a class="nav-link" href="../ayuda.php">Ayuda</a>
                         </li>
+
                         <li class="nav-item">
                             <a class="nav-link" href="../carrito/index.php">Carrito</a>
                         </li>
+
                     </ul>
 
                     <div class="iconos-nav">
+
                         <i class="bi bi-bell"></i>
 
                         <a href="login.php" class="icono-perfil" aria-label="Iniciar sesión">
                             <i class="bi bi-person"></i>
                         </a>
+
                     </div>
 
                 </div>
@@ -75,8 +91,10 @@
             <div class="row align-items-center justify-content-center g-5">
 
                 <div class="col-lg-6">
+
                     <img src="../img/cafe-login.jpg" class="imagen-login"
                          alt="Taza de café capuchino">
+
                 </div>
 
                 <div class="col-lg-5">
@@ -88,12 +106,17 @@
                         </div>
 
                         <h1>Bienvenido de nuevo</h1>
-                        <p class="subtitulo">Inicia sesión para pedir tu café favorito</p>
+
+                        <p class="subtitulo">
+                            Inicia sesión para pedir tu café favorito
+                        </p>
 
                         <!-- Mensajes -->
                         <div id="mensajeExito" class="alert alert-success {{clase_exito}}" role="status">
+
                             <i class="bi bi-check-circle-fill me-1"></i>
                             {{mensaje_exito}}
+
                         </div>
 
                         <div id="mensajeError" class="alert alert-danger {{clase_error}}" role="alert">
@@ -108,24 +131,31 @@
 
                             <!-- Correo electrónico -->
                             <div class="mb-3">
+
                                 <div class="campo-login">
+
                                     <label for="correo">Correo electrónico</label>
 
                                     <input type="email" class="form-control"
                                            id="correo" name="correo"
                                            placeholder="Escribe tu correo electrónico"
                                            autocomplete="email" maxlength="120" required>
+
                                 </div>
 
                                 <div class="invalid-feedback" id="errorCorreo"></div>
+
                             </div>
 
                             <!-- Contraseña -->
                             <div class="mb-2">
+
                                 <div class="campo-login">
+
                                     <label for="contrasena">Contraseña</label>
 
                                     <div class="campo-contrasena">
+
                                         <input type="password" class="form-control"
                                                id="contrasena" name="contrasena"
                                                placeholder="Escribe tu contraseña"
@@ -133,16 +163,25 @@
 
                                         <button type="button" id="btnMostrarContrasena"
                                                 class="boton-ojo" aria-label="Mostrar contraseña">
+
                                             <i class="bi bi-eye-slash" id="iconoOjo"></i>
+
                                         </button>
+
                                     </div>
+
                                 </div>
 
                                 <div class="invalid-feedback" id="errorContrasena"></div>
+
                             </div>
 
                             <div class="recuperar-contrasena">
-                                <a href="recuperar.php">¿Olvidaste tu contraseña?</a>
+
+                                <a href="recuperar.php">
+                                    ¿Olvidaste tu contraseña?
+                                </a>
+
                             </div>
 
                             <button type="submit" class="btn boton-login w-100">
@@ -180,19 +219,28 @@
 
     <!-- Pie de página -->
     <footer class="pie-pagina">
+
         <div class="container d-flex flex-wrap justify-content-between align-items-center">
 
             <span>Coffee Shop · Un momento delicioso en cada sorbo</span>
 
-            <div class="enlaces-footer">
+            <div class="enlaces-footer d-flex flex-wrap align-items-center">
+
                 <a href="../index.php#menu">Menú</a>
                 <span>·</span>
+
+                <a href="../quienes_somos.php">Quiénes somos</a>
+                <span>·</span>
+
                 <a href="../ubicacion.php">Ubicación</a>
                 <span>·</span>
+
                 <a href="../ayuda.php">Ayuda</a>
+
             </div>
 
         </div>
+
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>

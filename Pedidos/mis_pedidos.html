@@ -27,7 +27,9 @@
                         data-bs-toggle="collapse" data-bs-target="#menuNavegacion"
                         aria-controls="menuNavegacion" aria-expanded="false"
                         aria-label="Abrir menú">
+
                     <span class="navbar-toggler-icon"></span>
+
                 </button>
 
                 <div class="collapse navbar-collapse" id="menuNavegacion">
@@ -43,12 +45,24 @@
                         </li>
 
                         <li class="nav-item">
-                            <a class="nav-link" href="../Favoritos/favoritos.php">Favoritos</a>
+                            <a class="nav-link text-nowrap" href="../quienes_somos.php">
+                                Quiénes somos
+                            </a>
                         </li>
 
                         <li class="nav-item">
-                            <a class="nav-link enlace-activo" href="mis_pedidos.php"
-                               aria-current="page">Mis pedidos</a>
+                            <a class="nav-link" href="../Favoritos/favoritos.php">
+                                Favoritos
+                            </a>
+                        </li>
+
+                        <li class="nav-item">
+                            <a class="nav-link enlace-activo text-nowrap"
+                               href="mis_pedidos.php" aria-current="page">
+
+                                Mis pedidos
+
+                            </a>
                         </li>
 
                         <li class="nav-item">
@@ -60,7 +74,7 @@
                         </li>
 
                         <li class="nav-item">
-                            <a class="nav-link" href="../carrito/index.php">
+                            <a class="nav-link text-nowrap" href="../carrito/index.php">
                                 Carrito ({{cantidad_carrito}})
                             </a>
                         </li>
@@ -73,12 +87,16 @@
                         <a href="../Notificaciones/notificaciones.php"
                            class="text-reset text-decoration-none"
                            aria-label="Notificaciones">
+
                             <i class="bi bi-bell"></i>
+
                         </a>
 
                         <a href="../perfil.php" class="icono-perfil"
                            aria-label="Mi perfil">
+
                             {{iniciales}}
+
                         </a>
 
                     </div>
@@ -125,21 +143,30 @@
 
     <!-- Pie de página -->
     <footer class="pie-pagina">
+
         <div class="container">
             <div class="d-flex flex-wrap justify-content-between align-items-center">
 
                 <span>Coffee Shop · Un momento delicioso en cada sorbo</span>
 
-                <div class="enlaces-footer">
+                <div class="enlaces-footer d-flex flex-wrap align-items-center">
+
                     <a href="../index.php#menu">Menú</a>
                     <span>·</span>
+
+                    <a href="../quienes_somos.php">Quiénes somos</a>
+                    <span>·</span>
+
                     <a href="../ubicacion.php">Ubicación</a>
                     <span>·</span>
+
                     <a href="../ayuda.php">Ayuda</a>
+
                 </div>
 
             </div>
         </div>
+
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>

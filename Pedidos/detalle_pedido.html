@@ -27,37 +27,55 @@
                         data-bs-toggle="collapse" data-bs-target="#menuNavegacion"
                         aria-controls="menuNavegacion" aria-expanded="false"
                         aria-label="Abrir menú">
+
                     <span class="navbar-toggler-icon"></span>
+
                 </button>
 
                 <div class="collapse navbar-collapse" id="menuNavegacion">
 
                     <ul class="navbar-nav me-auto">
+
                         <li class="nav-item">
                             <a class="nav-link" href="../index.php">Inicio</a>
                         </li>
+
                         <li class="nav-item">
                             <a class="nav-link" href="../index.php#menu">Menú</a>
                         </li>
+
                         <li class="nav-item">
-                            <a class="nav-link" href="../Favoritos/favoritos.php">Favoritos</a>
+                            <a class="nav-link text-nowrap" href="../quienes_somos.php">
+                                Quiénes somos
+                            </a>
                         </li>
+
                         <li class="nav-item">
-                            <a class="nav-link enlace-activo" href="mis_pedidos.php">
+                            <a class="nav-link" href="../Favoritos/favoritos.php">
+                                Favoritos
+                            </a>
+                        </li>
+
+                        <li class="nav-item">
+                            <a class="nav-link enlace-activo text-nowrap" href="mis_pedidos.php">
                                 Mis pedidos
                             </a>
                         </li>
+
                         <li class="nav-item">
                             <a class="nav-link" href="../ubicacion.php">Ubicación</a>
                         </li>
+
                         <li class="nav-item">
                             <a class="nav-link" href="../ayuda.php">Ayuda</a>
                         </li>
+
                         <li class="nav-item">
-                            <a class="nav-link" href="../carrito/index.php">
+                            <a class="nav-link text-nowrap" href="../carrito/index.php">
                                 Carrito ({{cantidad_carrito}})
                             </a>
                         </li>
+
                     </ul>
 
                     <div class="iconos-nav">
@@ -65,7 +83,9 @@
                         <a href="../Notificaciones/notificaciones.php"
                            class="text-reset text-decoration-none"
                            aria-label="Notificaciones">
+
                             <i class="bi bi-bell"></i>
+
                         </a>
 
                         <a href="../perfil.php" class="icono-perfil" aria-label="Mi perfil">
@@ -88,7 +108,9 @@
 
                     <a href="mis_pedidos.php" class="boton-regresar"
                        aria-label="Regresar a mis pedidos">
+
                         <i class="bi bi-arrow-left"></i>
+
                     </a>
 
                     <h1>Detalle del pedido</h1>
@@ -193,21 +215,30 @@
 
     <!-- Pie de página -->
     <footer class="pie-pagina">
+
         <div class="container">
             <div class="d-flex flex-wrap justify-content-between align-items-center">
 
                 <span>Coffee Shop · Un momento delicioso en cada sorbo</span>
 
-                <div class="enlaces-footer">
+                <div class="enlaces-footer d-flex flex-wrap align-items-center">
+
                     <a href="../index.php#menu">Menú</a>
                     <span>·</span>
+
+                    <a href="../quienes_somos.php">Quiénes somos</a>
+                    <span>·</span>
+
                     <a href="../ubicacion.php">Ubicación</a>
                     <span>·</span>
+
                     <a href="../ayuda.php">Ayuda</a>
+
                 </div>
 
             </div>
         </div>
+
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>

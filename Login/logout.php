@@ -4,19 +4,18 @@ session_start();
 
 // Comprobar si existe una sesión
 if (!isset($_SESSION['id_usuario'])) {
-
     header('Location: login.php');
     exit;
 }
 
-// Validar el método de envío
+// Validar método POST
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-
+    header('Allow: POST');
     http_response_code(405);
     exit('Método no permitido.');
 }
 
-// Validar el token de seguridad
+// Validar token de seguridad
 $token = $_POST['csrf_token'] ?? '';
 
 if (!isset($_SESSION['csrf_logout']) ||
@@ -27,28 +26,22 @@ if (!isset($_SESSION['csrf_logout']) ||
     exit('Solicitud no válida.');
 }
 
-// Eliminar las variables de sesión
-$_SESSION = array();
+// Eliminar los datos de sesión
+$_SESSION = [];
 
 // Eliminar la cookie de sesión
 if (ini_get('session.use_cookies')) {
-
     $params = session_get_cookie_params();
 
-    setcookie(
-        session_name(),
-        '',
-        time() - 42000,
-        $params['path'],
-        $params['domain'],
-        $params['secure'],
-        $params['httponly']
-    );
+    unset($params['lifetime']);
+    $params['expires'] = time() - 3600;
+
+    setcookie(session_name(), '', $params);
 }
 
 // Destruir la sesión
 session_destroy();
 
-// Redirigir al inicio de sesión
+// Regresar al inicio de sesión
 header('Location: login.php', true, 303);
 exit;

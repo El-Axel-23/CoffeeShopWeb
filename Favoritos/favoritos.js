@@ -1,22 +1,15 @@
-// Obtener la lista de favoritos
 const listaFavoritos = document.getElementById('listaFavoritos');
 
 // Confirmar antes de eliminar un favorito
 function confirmarEliminar(evento) {
 
-    const formulario = evento.target;
+    if (evento.target.classList.contains('form-eliminar-favorito') &&
+        !confirm('¿Deseas quitar este producto de tus favoritos?')) {
 
-    if (formulario.classList.contains('form-eliminar-favorito')) {
-
-        const respuesta = confirm(
-            '¿Deseas quitar este producto de tus favoritos?'
-        );
-
-        if (!respuesta) {
-            evento.preventDefault();
-        }
+        evento.preventDefault();
     }
 }
 
-// Evento para eliminar favoritos
-listaFavoritos.addEventListener('submit', confirmarEliminar);
+if (listaFavoritos) {
+    listaFavoritos.addEventListener('submit', confirmarEliminar);
+}

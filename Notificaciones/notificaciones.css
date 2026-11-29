@@ -1,0 +1,85 @@
+/* Estilos generales */
+body {
+    background: #FFF6E9;
+    color: #3B2314;
+    font-family: 'Segoe UI', Arial, sans-serif;
+}
+
+.bg-crema {
+    background: #FFF6E9;
+}
+
+.bg-beige {
+    background: #F5E8D3;
+}
+
+/* Barra de navegación */
+.navbar-brand {
+    color: #0D0D0D;
+    font-size: 20px;
+}
+
+.nav-link {
+    color: #3B2314 !important;
+    font-size: 13px;
+}
+
+.nav-link.active {
+    font-weight: 700;
+    text-decoration: underline;
+}
+
+/* Contenido */
+.contenido-notificaciones {
+    padding-top: 30px;
+    max-width: 1300px;
+}
+
+.titulo-notificaciones {
+    font-size: 20px;
+    font-weight: bold;
+    color: #3E2723;
+    margin-bottom: 15px;
+}
+
+/* Tarjetas de notificaciones */
+.notificacion {
+    background: #F3E9D7;
+    border-radius: 10px;
+    padding: 15px 20px;
+    margin-bottom: 12px;
+}
+
+.notificacion-mensaje {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: #3E2723;
+}
+
+.notificacion-mensaje i {
+    margin-right: 6px;
+}
+
+.notificacion-fecha {
+    margin: 4px 0 0;
+    font-size: 11px;
+    color: #756451;
+}
+
+/* Pie de página */
+.footer-coffee {
+    background: #E6D5C3;
+    color: #0D0D0D;
+    font-size: 12px;
+}
+
+.footer-coffee a {
+    color: #0D0D0D;
+    text-decoration: none;
+    margin-left: 15px;
+}
+
+.footer-coffee a:hover {
+    text-decoration: underline;
+}

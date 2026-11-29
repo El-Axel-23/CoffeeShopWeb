@@ -1,59 +1,158 @@
 <?php
-// GET api/pedidos.php?id_usuario=1  →  historial de pedidos
-require __DIR__ . '/conexion.php';
 
-$idUsuario = (int) ($_GET['id_usuario'] ?? 0);
-if ($idUsuario <= 0) {
-    responder(['ok' => false, 'error' => 'id_usuario es requerido'], 400);
+require_once __DIR__ . '/Login/sesion.php';
+
+header('Content-Type: application/json; charset=UTF-8');
+header('Cache-Control: no-store');
+
+// Enviar respuesta JSON
+function responderPedidos($codigo, $datos) {
+    http_response_code($codigo);
+    echo json_encode($datos, JSON_UNESCAPED_UNICODE);
+    exit;
 }
 
+// Validar método GET
+if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+    header('Allow: GET');
+
+    responderPedidos(405, [
+        'ok' => false,
+        'error' => 'Usa el método GET'
+    ]);
+}
+
+// Validar sesión
+if (empty($_SESSION['id_usuario']) ||
+    time() - ($_SESSION['ultima_actividad'] ?? 0) >= 1800) {
+
+    destruirSesion();
+
+    responderPedidos(401, [
+        'ok' => false,
+        'error' => 'Debes iniciar sesión'
+    ]);
+}
+
+require_once __DIR__ . '/config/conexion.php';
+
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+
+$idUsuario = (int) $_SESSION['id_usuario'];
+
+// Estados de los pedidos
 $estados = [
-    'pendiente'      => 'Pendiente',
+    'pendiente' => 'Pendiente',
     'en_preparacion' => 'En preparación',
-    'listo'          => 'Listo para recoger',
-    'en_camino'      => 'En camino',
-    'entregado'      => 'Entregado',
-    'cancelado'      => 'Cancelado',
+    'listo' => 'Listo para recoger',
+    'en_camino' => 'En camino',
+    'entregado' => 'Entregado',
+    'cancelado' => 'Cancelado'
 ];
 
 try {
-    $st = $pdo->prepare(
-        "SELECT p.id_pedido, p.tipo_entrega, p.total, p.estado,
-                DATE_FORMAT(p.fecha, '%d/%m/%Y') AS fecha
-         FROM pedidos p
-         WHERE p.id_usuario = ?
-         ORDER BY p.fecha DESC, p.id_pedido DESC"
-    );
-    $st->execute([$idUsuario]);
-    $pedidos = $st->fetchAll();
 
-    $stDet = $pdo->prepare(
-        'SELECT cantidad, nombre_producto
-         FROM pedido_detalle
-         WHERE id_pedido = ?
-         ORDER BY id_detalle'
-    );
+    // Comprobar que la sesión siga siendo válida
+    $sql = "SELECT activo, rol, contrasena_hash
+            FROM usuarios WHERE id_usuario = ?";
 
-    $lista = [];
-    foreach ($pedidos as $p) {
-        $stDet->execute([$p['id_pedido']]);
-        $partes = [];
-        foreach ($stDet->fetchAll() as $d) {
-            $partes[] = $d['cantidad'] . ' ' . $d['nombre_producto'];
-        }
+    $stmt = mysqli_prepare($conexion, $sql);
+    mysqli_stmt_bind_param($stmt, "i", $idUsuario);
+    mysqli_stmt_execute($stmt);
 
-        $lista[] = [
-            'id_pedido'    => (int) $p['id_pedido'],
-            'fecha'        => $p['fecha'],
-            'productos'    => implode(', ', $partes),
-            'total'        => (float) $p['total'],
-            'tipo_entrega' => $p['tipo_entrega'],
-            'estado'       => $p['estado'],
-            'estado_texto' => $estados[$p['estado']] ?? $p['estado'],
-        ];
+    $usuario = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+
+    mysqli_stmt_close($stmt);
+
+    $firmaSesion = $_SESSION['firma_contrasena'] ?? '';
+
+    if (!$usuario || (int) $usuario['activo'] !== 1 ||
+        !is_string($firmaSesion) ||
+        !hash_equals($firmaSesion, hash('sha256', $usuario['contrasena_hash'] ?? ''))) {
+
+        destruirSesion();
+
+        responderPedidos(401, [
+            'ok' => false,
+            'error' => 'Tu sesión ya no es válida'
+        ]);
     }
 
-    responder(['ok' => true, 'pedidos' => $lista]);
-} catch (PDOException $e) {
-    responder(['ok' => false, 'error' => 'No se pudieron leer los pedidos'], 500);
+    // Validar permisos
+    if ($usuario['rol'] !== 'cliente') {
+        responderPedidos(403, [
+            'ok' => false,
+            'error' => 'No tienes permiso para consultar los pedidos'
+        ]);
+    }
+
+    $_SESSION['ultima_actividad'] = time();
+
+    // Consultar pedidos y productos
+    $sql = "SELECT p.id_pedido, p.tipo_entrega, p.total, p.estado,
+                   DATE_FORMAT(p.fecha, '%d/%m/%Y') AS fecha,
+                   d.id_detalle, d.cantidad, d.nombre_producto
+            FROM pedidos p
+            LEFT JOIN pedido_detalle d ON p.id_pedido = d.id_pedido
+            WHERE p.id_usuario = ?
+            ORDER BY p.fecha DESC, p.id_pedido DESC, d.id_detalle";
+
+    $stmt = mysqli_prepare($conexion, $sql);
+    mysqli_stmt_bind_param($stmt, "i", $idUsuario);
+    mysqli_stmt_execute($stmt);
+
+    $resultado = mysqli_stmt_get_result($stmt);
+    $pedidos = [];
+
+    // Agrupar productos por pedido
+    while ($fila = mysqli_fetch_assoc($resultado)) {
+
+        $idPedido = (int) $fila['id_pedido'];
+
+        if (!isset($pedidos[$idPedido])) {
+
+            $pedidos[$idPedido] = [
+                'id_pedido' => $idPedido,
+                'fecha' => $fila['fecha'],
+                'productos' => [],
+                'total' => (float) $fila['total'],
+                'tipo_entrega' => $fila['tipo_entrega'],
+                'estado' => $fila['estado'],
+                'estado_texto' => $estados[$fila['estado']] ?? $fila['estado']
+            ];
+        }
+
+        if ($fila['id_detalle'] !== null) {
+
+            $pedidos[$idPedido]['productos'][] =
+                $fila['cantidad'] . ' ' . $fila['nombre_producto'];
+        }
+    }
+
+    mysqli_free_result($resultado);
+    mysqli_stmt_close($stmt);
+
+    // Generar historial de pedidos
+    $lista = [];
+
+    foreach ($pedidos as $pedido) {
+
+        $pedido['productos'] = implode(', ', $pedido['productos']);
+
+        $lista[] = $pedido;
+    }
+
+    responderPedidos(200, [
+        'ok' => true,
+        'pedidos' => $lista
+    ]);
+
+} catch (Throwable $e) {
+
+    error_log('Error al consultar pedidos: ' . $e->getMessage());
+
+    responderPedidos(500, [
+        'ok' => false,
+        'error' => 'No se pudieron leer los pedidos'
+    ]);
 }

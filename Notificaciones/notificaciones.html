@@ -1,90 +1,192 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Coffee Shop</title>
-    <!-- BOOTSTRAP -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
-    <style>
-    body{background:#FFF6E9;color:#3B2314;font-family:'Segoe UI',Arial}
-    .bg-crema{background:#FFF6E9}
-    .bg-beige{background:#F5E8D3}
-    .bg-cafe{background:#3B2314 !important;color:#fff !important}
-    .text-cafe{color:#3B2314}
-    .text-gris{color:#7a6a5a}
-    .btn-cafe{background:#3B2314;color:#fff;border-radius:10px;padding:10px;font-weight:700;width:100%}
-    .btn-cafe:hover{background:#5a3a22;color:#fff}
-    .chip{border:none;padding:6px 14px;border-radius:20px;background:#F5E8D3;font-size:12px}
-    .chip.active{background:#3B2314;color:#fff}
-    .chip-opt{border:1px solid #EADFCB;background:#F5E8D3;padding:5px 12px;border-radius:20px;font-size:12px}
-    .chip-opt.active{background:#3B2314;color:#fff}
-    .card-coffee{border:none;border-radius:15px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.06);cursor:pointer;background:#fff}
-    .card-coffee img{height:150px;object-fit:cover}
-    .search-input{background:#FFF0D6;border:1px solid #EADFCB;border-radius:20px;padding:10px 15px}
-    .noti{background:#F5E8D3;border-radius:12px;padding:14px}
-    .vista{display:none}.vista.active{display:block}
-    .nav-link{color:#3B2314 !important;font-size:13px;cursor:pointer}
-    .nav-link.active{font-weight:700;text-decoration:underline}
-    footer{background:#E6D5C3;color:#0D0D0D;font-size:12px}
-    footer a{color:#FFF6E9;text-decoration:none;margin-left:15px}
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Notificaciones - Coffee Shop</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="estilos.css">
+  <style>
+    :root {
+      --fondo-crema: #F7EFE6;
+      --tarjeta-crema: #FFFDF9;
+      --borde-suave: #E6D8C8;
+      --cafe-oscuro: #3B2314;
+      --naranja-acento: #C86432;
+      --naranja-hover: #AD5224;
+      --texto-principal: #2C1D14;
+      --texto-secundario: #5E493C;
+    }
+
+    body {
+      background-color: var(--fondo-crema);
+      color: var(--texto-principal);
+    }
+
+    .navbar-coffee {
+      background-color: var(--tarjeta-crema);
+      border-bottom: 1px solid var(--borde-suave);
+    }
+
+    .navbar-coffee .nav-link {
+      color: var(--texto-principal);
+      font-weight: 500;
+    }
+
+    .navbar-coffee .nav-link:hover {
+      color: var(--naranja-acento);
+    }
+
+    .navbar-coffee .nav-link.active {
+      color: var(--naranja-acento);
+      font-weight: 600;
+      text-decoration: underline;
+      text-underline-offset: 5px;
+      text-decoration-thickness: 2px;
+    }
+
+    .btn-sesion {
+      background-color: var(--naranja-acento);
+      color: #FFFFFF;
+      border: none;
+      border-radius: 6px;
+      padding: 6px 14px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .btn-sesion:hover {
+      background-color: var(--naranja-hover);
+      color: #FFFFFF;
+    }
+
+    .titulos-serif {
+      color: var(--cafe-oscuro);
+      font-family: Georgia, "Times New Roman", serif;
+    }
+
+    .card-coffee {
+      background-color: var(--tarjeta-crema);
+      border: 1px solid var(--borde-suave);
+      border-radius: 14px;
+      box-shadow: 0 2px 8px rgba(59, 35, 20, 0.04);
+    }
+
+    .notif-destacada {
+      background-color: #F3E9D7;
+      border-left: 4px solid var(--naranja-acento);
+    }
+
+    .texto-desc {
+      color: var(--texto-secundario);
+      line-height: 1.5;
+    }
+
+    .footer-coffee {
+      background-color: var(--tarjeta-crema);
+      border-top: 1px solid var(--borde-suave);
+      color: var(--texto-secundario);
+      font-size: 0.9rem;
+    }
+
+    .footer-coffee a {
+      color: var(--texto-secundario);
+      text-decoration: none;
+      margin-left: 14px;
+    }
+
+    .footer-coffee a:hover,
+    .footer-coffee a.active {
+      color: var(--naranja-acento);
+      text-decoration: underline;
+    }
+  </style>
 </head>
 <body class="d-flex flex-column min-vh-100">
 
-    <!-- HEADER -->
-    <header class="bg-crema border-bottom sticky-top">
-    <div class="container d-flex justify-content-between align-items-center py-2">
-        <a href="#" style="color: #0D0D0D; text-decoration: none; font-size: 20px;">
+  <!-- Barra de navegación -->
+  <nav class="navbar navbar-expand-lg navbar-coffee py-3">
+    <div class="container">
+      <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="index.php" style="color: var(--cafe-oscuro);">
         <i class="bi bi-cup-hot"></i> COFFEE SHOP
-        </a>
-        <nav class="nav d-none d-md-flex">
-        <a class="nav-link active" onclick="ir('inicio',this)">Inicio</a>
-        <a class="nav-link" onclick="ir('inicio',this)">Menú</a>
-        <a class="nav-link" onclick="ir('favoritos',this)">Favoritos</a>
-        <a class="nav-link" onclick="ir('pedidos',this)">Mis pedidos</a>
-        <a class="nav-link" onclick="ir('buscar',this)">Buscar</a>
-        <a class="nav-link" onclick="ir('notis',this)"><i class="bi bi-bell"></i></a>
-        <a class="nav-link"><span class="badge bg-beige text-dark rounded-pill">CE</span></a>
-        </nav>
-        <button class="btn btn-sm d-md-none" onclick="ir('buscar')"><i class="bi bi-search"></i></button>
-    </div>
-    </header>
-
-    <!-- NOTIFICACIONES -->
-    <div class="container flex-grow-1" style="padding-top: 30px; max-width: 1300px;">
-
-        <h5 style="font-weight: bold; color: #3E2723; margin-bottom: 15px;">Notificaciones</h5>
-
-        <!-- Notificación 1 -->
-        <div style="background-color: #F3E9D7; border-radius: 10px; padding: 15px 20px; margin-bottom: 12px;">
-            <p style="margin: 0; font-size: 13px; font-weight: 600; color: #3E2723;">
-            <i class="bi bi-bell" style="margin-right: 6px;"></i> Tu pedido #1024 está en preparación
-            </p>
-            <p style="margin: 0; font-size: 11px; color: #8D7B68; margin-top: 4px;">hace 5 min</p>
-        </div>
-
-        <!-- Notificación 2 -->
-        <div style="background-color: #F3E9D7; border-radius: 10px; padding: 15px 20px; margin-bottom: 12px;">
-            <p style="margin: 0; font-size: 13px; font-weight: 600; color: #3E2723;">
-            <i class="bi bi-bell" style="margin-right: 6px;"></i> Nuevo en el menú: Latte Vainilla Avena
-            </p>
-            <p style="margin: 0; font-size: 11px; color: #8D7B68; margin-top: 4px;">hace 2 h</p>
-        </div>
-
-    </div> 
-
-    <footer class="footer-coffee py-3 mt-auto">
-      <div class="container d-flex flex-wrap justify-content-between align-items-center">
-        <span>Coffee Shop · Un momento delicioso en cada sorbo</span>
-        <div>
-          <a href="inicio.html" class="text-black">Menú</a>
-          <a href="ubicación.html" class="text-black">Ubicación</a>
-          <a href="ayuda.html" class="text-black">Ayuda</a>
+      </a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menuNav">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="menuNav">
+        <ul class="navbar-nav me-auto ms-lg-4 gap-lg-2">
+          <li class="nav-item"><a class="nav-link" href="index.php">Inicio</a></li>
+          <li class="nav-item"><a class="nav-link" href="menu.php">Menú</a></li>
+          <li class="nav-item"><a class="nav-link" href="favoritos.php">Favoritos</a></li>
+          <li class="nav-item"><a class="nav-link" href="pedidos.php">Mis pedidos</a></li>
+          <li class="nav-item"><a class="nav-link" href="ubicacion.php">Ubicación</a></li>
+          <li class="nav-item"><a class="nav-link" href="ayuda.php">Ayuda</a></li>
+          <li class="nav-item"><a class="nav-link" href="carrito.php">Carrito (0)</a></li>
+        </ul>
+        <div class="d-flex align-items-center gap-3 mt-2 mt-lg-0">
+          <a href="notificaciones.html" title="Notificaciones" style="color: var(--naranja-acento);">
+            <i class="bi bi-bell-fill fs-5"></i>
+          </a>
+          <a href="Login/login.php" class="btn-sesion">Iniciar sesión</a>
         </div>
       </div>
-    </footer>
+    </div>
+  </nav>
 
+  <!-- Contenido Principal -->
+  <main class="container my-5 flex-grow-1" style="max-width: 1100px;">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+      <h2 class="titulos-serif mb-0">Notificaciones</h2>
+      <span class="badge rounded-pill" style="background-color: #F3E9D7; color: var(--cafe-oscuro);">Recientes</span>
+    </div>
+
+    <div class="d-flex flex-column gap-3">
+      <div class="card-coffee notif-destacada p-3 px-4">
+        <div class="fw-semibold small" style="color: var(--cafe-oscuro);">
+          <i class="bi bi-bell me-2" style="color: var(--naranja-acento);"></i>Tu pedido está en preparación
+        </div>
+        <p class="texto-desc small mt-1 mb-0">
+          Nuestro equipo ya está preparando tu café. Te avisaremos cuando esté listo.
+        </p>
+      </div>
+
+      <div class="card-coffee p-3 px-4">
+        <div class="fw-semibold small" style="color: var(--cafe-oscuro);">
+          <i class="bi bi-cup-hot me-2" style="color: var(--naranja-acento);"></i>Promoción de la tarde
+        </div>
+        <p class="texto-desc small mt-1 mb-0">
+          Disfruta de nuestras bebidas de temporada y panadería recién horneada en la cafetería.
+        </p>
+      </div>
+
+      <div class="card-coffee p-3 px-4">
+        <div class="fw-semibold small" style="color: var(--cafe-oscuro);">
+          <i class="bi bi-info-circle me-2" style="color: var(--naranja-acento);"></i>Recordatorio de cuenta
+        </div>
+        <p class="texto-desc small mt-1 mb-0">
+          Inicia sesión para guardar tus favoritos y revisar el historial de tus pedidos.
+        </p>
+      </div>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer-coffee py-3 mt-auto">
+    <div class="container d-flex flex-wrap justify-content-between align-items-center">
+      <span>Coffee Shop · Un momento delicioso en cada sorbo</span>
+      <div>
+        <a href="menu.php">Menú</a>
+        <a href="ubicacion.php">Ubicación</a>
+        <a href="ayuda.php">Ayuda</a>
+        <a href="quienes_somos.html">Quiénes somos</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>

@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Registro con Google | Coffee Shop</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+
+    <link rel="stylesheet" href="login.css">
+</head>
+
+<body>
+
+    <!-- Barra de navegación -->
+    <header>
+        <nav class="navbar navbar-expand-lg">
+            <div class="container">
+
+                <a class="navbar-brand" href="../index.php">
+                    <i class="bi bi-cup-hot"></i> COFFEE SHOP
+                </a>
+
+                <button class="navbar-toggler" type="button"
+                        data-bs-toggle="collapse"
+                        data-bs-target="#menuNavegacion"
+                        aria-controls="menuNavegacion"
+                        aria-expanded="false"
+                        aria-label="Abrir menú">
+
+                    <span class="navbar-toggler-icon"></span>
+
+                </button>
+
+                <div class="collapse navbar-collapse" id="menuNavegacion">
+
+                    <ul class="navbar-nav me-auto">
+
+                        <li class="nav-item">
+                            <a class="nav-link" href="../index.php">Inicio</a>
+                        </li>
+
+                        <li class="nav-item">
+                            <a class="nav-link" href="../index.php#menu">Menú</a>
+                        </li>
+
+                        <li class="nav-item">
+                            <a class="nav-link" href="../quienes_somos.php">Quiénes somos</a>
+                        </li>
+
+                        <li class="nav-item">
+                            <a class="nav-link" href="../Favoritos/favoritos.php">Favoritos</a>
+                        </li>
+
+                        <li class="nav-item">
+                            <a class="nav-link" href="../Pedidos/mis_pedidos.php">Mis pedidos</a>
+                        </li>
+
+                        <li class="nav-item">
+                            <a class="nav-link" href="../ubicacion.php">Ubicación</a>
+                        </li>
+
+                        <li class="nav-item">
+                            <a class="nav-link" href="../ayuda.php">Ayuda</a>
+                        </li>
+
+                        <li class="nav-item">
+                            <a class="nav-link" href="../carrito/index.php">Carrito</a>
+                        </li>
+
+                    </ul>
+
+                    <div class="iconos-nav">
+
+                        <a href="login.php" class="icono-perfil"
+                           aria-label="Iniciar sesión">
+
+                            <i class="bi bi-person"></i>
+
+                        </a>
+
+                    </div>
+
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Contenido principal -->
+    <main class="contenido-login">
+        <div class="container">
+
+            <div class="row align-items-center justify-content-center g-5">
+
+                <div class="col-lg-6">
+
+                    <img src="../img/cafe-login.jpg"
+                         class="imagen-login"
+                         alt="Taza de café capuchino">
+
+                </div>
+
+                <div class="col-lg-5">
+                    <div class="tarjeta-login">
+
+                        <div class="marca-login">
+                            <i class="bi bi-cup-hot"></i>
+                            <span>COFFEE SHOP</span>
+                        </div>
+
+                        <div class="text-center mb-3">
+                            <i class="bi bi-google fs-1"></i>
+                        </div>
+
+                        <h1>Completa tu registro</h1>
+
+                        <p class="subtitulo">
+                            Crea tu cuenta de Coffee Shop utilizando Google.
+                        </p>
+
+                        <!-- Mensaje de error -->
+                        <div class="alert alert-danger {{clase_error}}"
+                             role="alert">
+
+                            {{mensaje_error}}
+
+                        </div>
+
+                        <!-- Formulario -->
+                        <form action="google_registro.php" method="post">
+
+                            <input type="hidden"
+                                   name="csrf_token"
+                                   value="{{csrf_token}}">
+
+                            <!-- Nombre -->
+                            <div class="campo-login mb-3">
+
+                                <label for="nombre_completo">
+                                    Nombre completo
+                                </label>
+
+                                <input type="text"
+                                       class="form-control"
+                                       id="nombre_completo"
+                                       value="{{nombre_completo}}"
+                                       readonly>
+
+                            </div>
+
+                            <!-- Correo -->
+                            <div class="campo-login mb-3">
+
+                                <label for="correo">
+                                    Correo electrónico
+                                </label>
+
+                                <input type="email"
+                                       class="form-control"
+                                       id="correo"
+                                       value="{{correo}}"
+                                       readonly>
+
+                            </div>
+
+                            <!-- Términos y condiciones -->
+                            <details class="mb-3">
+
+                                <summary>
+                                    Términos y condiciones
+                                </summary>
+
+                                <p class="small mt-2">
+                                    La cuenta es personal y deberá utilizarse
+                                    de manera responsable para consultar
+                                    productos y realizar pedidos en Coffee Shop.
+                                    El usuario deberá proporcionar información
+                                    correcta al realizar sus compras.
+                                </p>
+
+                            </details>
+
+                            <div class="form-check mb-4">
+
+                                <input type="checkbox"
+                                       class="form-check-input"
+                                       name="acepto_terminos"
+                                       id="acepto_terminos"
+                                       value="1"
+                                       required>
+
+                                <label class="form-check-label"
+                                       for="acepto_terminos">
+
+                                    Acepto los términos y condiciones.
+
+                                </label>
+
+                            </div>
+
+                            <button type="submit"
+                                    class="btn boton-login w-100">
+
+                                CREAR CUENTA
+
+                            </button>
+
+                        </form>
+
+                        <div class="registro-login">
+
+                            <a href="login.php">Cancelar registro</a>
+
+                        </div>
+
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- Pie de página -->
+    <footer class="pie-pagina">
+
+        <div class="container d-flex flex-wrap justify-content-between align-items-center">
+
+            <span>
+                Coffee Shop · Un momento delicioso en cada sorbo
+            </span>
+
+            <div class="enlaces-footer">
+
+                <a href="../index.php#menu">Menú</a>
+                <span>·</span>
+
+                <a href="../quienes_somos.php">Quiénes somos</a>
+                <span>·</span>
+
+                <a href="../ubicacion.php">Ubicación</a>
+                <span>·</span>
+
+                <a href="../ayuda.php">Ayuda</a>
+
+            </div>
+
+        </div>
+
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+</body>
+</html>

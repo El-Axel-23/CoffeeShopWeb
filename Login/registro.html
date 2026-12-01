@@ -69,13 +69,11 @@
                     </ul>
 
                     <div class="iconos-nav">
-
                         <i class="bi bi-bell"></i>
 
                         <a href="login.php" class="icono-perfil" aria-label="Iniciar sesión">
                             <i class="bi bi-person"></i>
                         </a>
-
                     </div>
 
                 </div>
@@ -89,10 +87,8 @@
             <div class="row align-items-center justify-content-center g-5">
 
                 <div class="col-lg-6">
-
                     <img src="../img/cafe-login.jpg"
                          class="imagen-registro" alt="Taza de café">
-
                 </div>
 
                 <div class="col-lg-5">
@@ -113,6 +109,7 @@
                             Regístrate para pedir más rápido
                         </p>
 
+                        <!-- Mensaje de error -->
                         <div id="mensajeError" class="alert alert-danger {{clase_error}}" role="alert">
                             {{mensaje_error}}
                         </div>
@@ -124,31 +121,26 @@
 
                             <!-- Nombre completo -->
                             <div class="campo-registro">
-
                                 <label for="nombre_completo">Nombre completo</label>
 
                                 <input type="text" id="nombre_completo" name="nombre_completo"
                                        placeholder="Escribe tu nombre completo"
                                        maxlength="120" autocomplete="name"
                                        value="{{nombre_completo}}" required>
-
                             </div>
 
                             <!-- Correo electrónico -->
                             <div class="campo-registro">
-
                                 <label for="correo">Correo electrónico</label>
 
                                 <input type="email" id="correo" name="correo"
                                        placeholder="Escribe tu correo electrónico"
                                        maxlength="120" autocomplete="email"
                                        value="{{correo}}" required>
-
                             </div>
 
                             <!-- Contraseña -->
                             <div class="campo-registro">
-
                                 <label for="contrasena">Contraseña</label>
 
                                 <div class="campo-contrasena">
@@ -159,13 +151,10 @@
 
                                     <button type="button" id="btnMostrarContrasena"
                                             class="boton-ojo" aria-label="Mostrar contraseña">
-
                                         <i id="iconoContrasena" class="bi bi-eye-slash"></i>
-
                                     </button>
 
                                 </div>
-
                             </div>
 
                             <p class="requisito-contrasena">
@@ -175,7 +164,6 @@
 
                             <!-- Confirmar contraseña -->
                             <div class="campo-registro">
-
                                 <label for="confirmar_contrasena">Confirmar contraseña</label>
 
                                 <div class="campo-contrasena">
@@ -187,13 +175,10 @@
 
                                     <button type="button" id="btnMostrarConfirmacion"
                                             class="boton-ojo" aria-label="Mostrar confirmación de contraseña">
-
                                         <i id="iconoConfirmacion" class="bi bi-eye-slash"></i>
-
                                     </button>
 
                                 </div>
-
                             </div>
 
                             <!-- Términos y condiciones -->
@@ -221,17 +206,13 @@
                             <span></span>
                         </div>
 
-                        <!-- Registro con Google y Apple -->
-                        <button type="button" class="btn boton-social w-100" disabled>
+                        <!-- Registro con Google -->
+                        <a href="google.php" class="btn boton-social w-100">
                             <i class="bi bi-google"></i>
                             <span>Registrarse con Google</span>
-                        </button>
+                        </a>
 
-                        <button type="button" class="btn boton-social w-100" disabled>
-                            <i class="bi bi-apple"></i>
-                            <span>Registrarse con Apple</span>
-                        </button>
-
+                        <!-- Inicio de sesión -->
                         <div class="enlace-login">
                             ¿Ya tienes cuenta?
                             <a href="login.php">Inicia sesión</a>
@@ -239,14 +220,12 @@
 
                     </div>
                 </div>
-
             </div>
         </div>
     </main>
 
     <!-- Pie de página -->
     <footer class="pie-pagina">
-
         <div class="container d-flex flex-wrap justify-content-between align-items-center">
 
             <span>Coffee Shop · Un momento delicioso en cada sorbo</span>
@@ -265,9 +244,7 @@
                 <a href="../ayuda.php">Ayuda</a>
 
             </div>
-
         </div>
-
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>

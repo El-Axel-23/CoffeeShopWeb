@@ -27,9 +27,7 @@
                         data-bs-toggle="collapse" data-bs-target="#menuNavegacion"
                         aria-controls="menuNavegacion" aria-expanded="false"
                         aria-label="Abrir menú">
-
                     <span class="navbar-toggler-icon"></span>
-
                 </button>
 
                 <div class="collapse navbar-collapse" id="menuNavegacion">
@@ -71,13 +69,11 @@
                     </ul>
 
                     <div class="iconos-nav">
-
                         <i class="bi bi-bell"></i>
 
                         <a href="login.php" class="icono-perfil" aria-label="Iniciar sesión">
                             <i class="bi bi-person"></i>
                         </a>
-
                     </div>
 
                 </div>
@@ -91,10 +87,8 @@
             <div class="row align-items-center justify-content-center g-5">
 
                 <div class="col-lg-6">
-
                     <img src="../img/cafe-login.jpg" class="imagen-login"
                          alt="Taza de café capuchino">
-
                 </div>
 
                 <div class="col-lg-5">
@@ -113,10 +107,8 @@
 
                         <!-- Mensajes -->
                         <div id="mensajeExito" class="alert alert-success {{clase_exito}}" role="status">
-
                             <i class="bi bi-check-circle-fill me-1"></i>
                             {{mensaje_exito}}
-
                         </div>
 
                         <div id="mensajeError" class="alert alert-danger {{clase_error}}" role="alert">
@@ -133,14 +125,12 @@
                             <div class="mb-3">
 
                                 <div class="campo-login">
-
                                     <label for="correo">Correo electrónico</label>
 
                                     <input type="email" class="form-control"
                                            id="correo" name="correo"
                                            placeholder="Escribe tu correo electrónico"
                                            autocomplete="email" maxlength="120" required>
-
                                 </div>
 
                                 <div class="invalid-feedback" id="errorCorreo"></div>
@@ -151,7 +141,6 @@
                             <div class="mb-2">
 
                                 <div class="campo-login">
-
                                     <label for="contrasena">Contraseña</label>
 
                                     <div class="campo-contrasena">
@@ -163,25 +152,19 @@
 
                                         <button type="button" id="btnMostrarContrasena"
                                                 class="boton-ojo" aria-label="Mostrar contraseña">
-
                                             <i class="bi bi-eye-slash" id="iconoOjo"></i>
-
                                         </button>
 
                                     </div>
-
                                 </div>
 
                                 <div class="invalid-feedback" id="errorContrasena"></div>
 
                             </div>
 
+                            <!-- Recuperar contraseña -->
                             <div class="recuperar-contrasena">
-
-                                <a href="recuperar.php">
-                                    ¿Olvidaste tu contraseña?
-                                </a>
-
+                                <a href="recuperar.php">¿Olvidaste tu contraseña?</a>
                             </div>
 
                             <button type="submit" class="btn boton-login w-100">
@@ -194,17 +177,13 @@
                             <span>o</span>
                         </div>
 
-                        <!-- Accesos sociales -->
-                        <button type="button" class="btn boton-social w-100" disabled>
+                        <!-- Inicio de sesión con Google -->
+                        <a href="google.php" class="btn boton-social w-100">
                             <i class="bi bi-google"></i>
                             <span>Continuar con Google</span>
-                        </button>
+                        </a>
 
-                        <button type="button" class="btn boton-social w-100" disabled>
-                            <i class="bi bi-apple"></i>
-                            <span>Continuar con Apple</span>
-                        </button>
-
+                        <!-- Registro de usuarios -->
                         <div class="registro-login">
                             ¿No tienes cuenta?
                             <a href="registro.php">Regístrate</a>
@@ -212,14 +191,12 @@
 
                     </div>
                 </div>
-
             </div>
         </div>
     </main>
 
     <!-- Pie de página -->
     <footer class="pie-pagina">
-
         <div class="container d-flex flex-wrap justify-content-between align-items-center">
 
             <span>Coffee Shop · Un momento delicioso en cada sorbo</span>
@@ -238,9 +215,7 @@
                 <a href="../ayuda.php">Ayuda</a>
 
             </div>
-
         </div>
-
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>

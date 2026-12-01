@@ -18,14 +18,16 @@ function responderCarrito($codigo, $datos) {
     exit;
 }
 
-// Validar método GET
-if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+// Validar método de la petición
+$metodo = $_SERVER['REQUEST_METHOD'];
 
-    header('Allow: GET');
+if ($metodo !== 'GET' && $metodo !== 'POST') {
+
+    header('Allow: GET, POST');
 
     responderCarrito(405, [
         'ok' => false,
-        'error' => 'Usa el método GET'
+        'error' => 'Método no permitido'
     ]);
 }
 
@@ -62,9 +64,7 @@ try {
     mysqli_stmt_bind_param($stmt, "i", $idUsuario);
     mysqli_stmt_execute($stmt);
 
-    $resultado = mysqli_stmt_get_result($stmt);
-
-    $usuario = mysqli_fetch_assoc($resultado);
+    $usuario = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
 
     mysqli_stmt_close($stmt);
 
@@ -94,8 +94,87 @@ try {
 
         responderCarrito(403, [
             'ok' => false,
-            'error' => 'No tienes permiso para consultar el carrito'
+            'error' => 'No tienes permiso para acceder al carrito'
         ]);
+    }
+
+    // Eliminar producto o vaciar carrito
+    if ($metodo === 'POST') {
+
+        // Validar token CSRF
+        $tokenSesion = $_SESSION['csrf_carrito'] ?? '';
+        $token = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
+
+        if (
+            !is_string($tokenSesion) ||
+            $tokenSesion === '' ||
+            !is_string($token) ||
+            !hash_equals($tokenSesion, $token)
+        ) {
+
+            responderCarrito(403, [
+                'ok' => false,
+                'error' => 'Token de seguridad inválido'
+            ]);
+        }
+
+        // Obtener datos enviados
+        $datos = json_decode(
+            file_get_contents('php://input'),
+            true
+        );
+
+        if (!is_array($datos)) {
+
+            responderCarrito(400, [
+                'ok' => false,
+                'error' => 'Datos no válidos'
+            ]);
+        }
+
+        $vaciar = $datos['vaciar'] ?? false;
+        $idItem = $datos['id_item'] ?? 0;
+
+        // Validar operación
+        if (
+            !is_bool($vaciar) ||
+            (!$vaciar && (!is_int($idItem) || $idItem <= 0))
+        ) {
+
+            responderCarrito(400, [
+                'ok' => false,
+                'error' => 'Operación no válida'
+            ]);
+        }
+
+        // Vaciar carrito
+        if ($vaciar) {
+
+            $sql = "DELETE FROM carrito_items
+                    WHERE id_usuario = ?";
+
+            $stmt = mysqli_prepare($conexion, $sql);
+
+            mysqli_stmt_bind_param($stmt, "i", $idUsuario);
+
+        } else {
+
+            // Eliminar un producto
+            $sql = "DELETE FROM carrito_items
+                    WHERE id_usuario = ? AND id_item = ?";
+
+            $stmt = mysqli_prepare($conexion, $sql);
+
+            mysqli_stmt_bind_param(
+                $stmt,
+                "ii",
+                $idUsuario,
+                $idItem
+            );
+        }
+
+        mysqli_stmt_execute($stmt);
+        mysqli_stmt_close($stmt);
     }
 
     // Actualizar actividad del usuario
@@ -201,7 +280,6 @@ try {
 
         // Acumular subtotal y cantidad
         $subtotal += $producto['subtotal'];
-
         $cantidadTotal += $producto['cantidad'];
 
         $items[] = $producto;
@@ -231,7 +309,7 @@ try {
 
     $total = round($subtotal + $impuestos, 2);
 
-    // Enviar datos del carrito
+    // Enviar datos del carrito actualizado
     responderCarrito(200, [
         'ok' => true,
         'items' => $items,
@@ -244,11 +322,11 @@ try {
 } catch (Throwable $e) {
 
     error_log(
-        'Error al consultar carrito: ' . $e->getMessage()
+        'Error en el carrito: ' . $e->getMessage()
     );
 
     responderCarrito(500, [
         'ok' => false,
-        'error' => 'No se pudo leer el carrito'
+        'error' => 'No se pudo procesar el carrito'
     ]);
 }

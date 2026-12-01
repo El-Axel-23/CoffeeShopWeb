@@ -1,0 +1,3 @@
+<FilesMatch "^(correo|google)\.local\.php$">
+    Require all denied
+</FilesMatch>

@@ -1,342 +1,346 @@
 <?php
 
 require_once __DIR__ . '/Login/sesion.php';
+verificarSesion('Login/login.php', 'admin');
 
-// Iniciar sesión
-if (session_status() !== PHP_SESSION_ACTIVE) {
-
-    session_start();
-}
-
-// Validar la sesión solamente si inició sesión
-if (isset($_SESSION['id_usuario'])) {
-
-    verificarSesion('Login/login.php');
-}
-
-header('Cache-Control: no-store');
-
-// Conexión a la base de datos
 require_once __DIR__ . '/config/conexion.php';
+require_once __DIR__ . '/filtros.php';
 
-// Obtener el texto de búsqueda
-$q = isset($_GET['q']) && is_string($_GET['q'])
-    ? trim($_GET['q'])
-    : '';
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
-// Obtener la categoría seleccionada
-$cat = filter_input(
-    INPUT_GET,
-    'cat',
-    FILTER_VALIDATE_INT
-);
+// Generar token de seguridad
+if (!isset($_SESSION['csrf_admin'])) {
+    $_SESSION['csrf_admin'] = bin2hex(random_bytes(32));
+}
 
-$cat = ($cat > 0) ? $cat : 0;
+// Obtener los filtros
+$q = trim((string) filter_input(INPUT_GET, 'q'));
+$cat = max(0, (int) filter_input(INPUT_GET, 'cat', FILTER_VALIDATE_INT));
+$pagina = max(1, (int) filter_input(INPUT_GET, 'pagina', FILTER_VALIDATE_INT));
 
-// Obtener las categorías
-$sqlCategorias = "SELECT * FROM categorias ORDER BY orden";
+$porPagina = 10;
+$like = '%' . $q . '%';
 
-$resultadoCategorias = mysqli_query(
-    $conexion,
-    $sqlCategorias
-);
+try {
 
-// Validar la consulta
-if (!$resultadoCategorias) {
+    // Consultar las categorías con su número de productos
+    $sql = "SELECT c.id_categoria, c.nombre, COUNT(p.id_producto) AS total
+            FROM categorias c
+            LEFT JOIN productos p ON p.id_categoria = c.id_categoria
+            GROUP BY c.id_categoria, c.nombre, c.orden
+            ORDER BY c.orden, c.nombre";
 
-    error_log(
-        'Error al consultar categorías: ' .
-        mysqli_error($conexion)
-    );
+    $resCat = mysqli_query($conexion, $sql);
+    $resCategorias = mysqli_fetch_all($resCat, MYSQLI_ASSOC);
+    mysqli_free_result($resCat);
 
+    // Contar los productos que cumplen los filtros
+    $sql = "SELECT COUNT(*) FROM productos p
+            WHERE p.nombre LIKE ?
+            AND (? = 0 OR p.id_categoria = ?)";
+
+    $stmt = mysqli_prepare($conexion, $sql);
+    mysqli_stmt_bind_param($stmt, "sii", $like, $cat, $cat);
+    mysqli_stmt_execute($stmt);
+
+    $resTotal = mysqli_stmt_get_result($stmt);
+    $totalProductos = (int) mysqli_fetch_row($resTotal)[0];
+
+    mysqli_free_result($resTotal);
+    mysqli_stmt_close($stmt);
+
+    // Calcular las páginas
+    $totalPaginas = max(1, (int) ceil($totalProductos / $porPagina));
+    $pagina = min($pagina, $totalPaginas);
+    $offset = ($pagina - 1) * $porPagina;
+
+    // Consultar los productos de la página actual
+    $sql = "SELECT p.*, c.nombre AS categoria
+            FROM productos p
+            LEFT JOIN categorias c ON c.id_categoria = p.id_categoria
+            WHERE p.nombre LIKE ?
+            AND (? = 0 OR p.id_categoria = ?)
+            ORDER BY p.id_producto DESC
+            LIMIT ? OFFSET ?";
+
+    $stmt = mysqli_prepare($conexion, $sql);
+    mysqli_stmt_bind_param($stmt, "siiii", $like, $cat, $cat, $porPagina, $offset);
+    mysqli_stmt_execute($stmt);
+
+    $resProductos = mysqli_stmt_get_result($stmt);
+    $resultado = mysqli_fetch_all($resProductos, MYSQLI_ASSOC);
+
+    mysqli_free_result($resProductos);
+    mysqli_stmt_close($stmt);
+
+} catch (mysqli_sql_exception $e) {
+    error_log($e->getMessage());
     http_response_code(500);
-
-    exit('No fue posible consultar las categorías.');
+    exit('No fue posible consultar los productos.');
 }
 
-// Guardar las categorías
-$resCategorias = [];
+// Datos para mostrar "Mostrando 1-10 de 34"
+$primero = $totalProductos > 0 ? $offset + 1 : 0;
+$ultimo = $offset + count($resultado);
 
-while ($categoria = mysqli_fetch_assoc($resultadoCategorias)) {
+// Páginas que se muestran en la paginación (2 antes y 2 después de la actual)
+$desde = max(1, $pagina - 2);
+$hasta = min($totalPaginas, $pagina + 2);
 
-    $resCategorias[] = $categoria;
-}
+// Mensajes de las operaciones
+$msg = (string) filter_input(INPUT_GET, 'msg');
 
-// Liberar los resultados
-mysqli_free_result($resultadoCategorias);
+$mensajes = [
+    'creado' => 'Producto agregado correctamente.',
+    'editado' => 'Producto actualizado correctamente.',
+    'eliminado' => 'Producto eliminado correctamente.',
+    'categoria_creada' => 'Categoría agregada correctamente.',
+    'ubicacion_editada' => 'Ubicación actualizada correctamente.',
+    'en_uso' => 'El producto está en pedidos o carritos. Desmarca la opción Disponible.',
+    'error' => 'No fue posible eliminar el producto.',
+    'no_encontrado' => 'El producto no existe.'
+];
 
-$titulo = 'Coffee Shop - Inicio';
+$mensaje = $mensajes[$msg] ?? '';
+
+$claseMensaje = in_array($msg, ['en_uso', 'error', 'no_encontrado'], true)
+    ? 'bg-red-100 border-red-400 text-red-800'
+    : 'bg-green-100 border-green-500 text-green-800';
+
+$base = '';
+$titulo = 'Administrar productos';
 
 include __DIR__ . '/includes/header.php';
 
 ?>
 
-<style>
-/* Inicio: aprovechar todo el ancho disponible */
-main:has(#catalogo) {
-    width: 100%;
-    max-width: none;
-    margin-left: 0;
-    margin-right: 0;
-    padding: 1.75rem clamp(1rem, 3vw, 3rem) 2.5rem;
-}
+<div class="flex flex-wrap items-center justify-between gap-3 mb-4">
 
-main:has(#catalogo) #form-buscar { max-width: 42rem; }
-main:has(#catalogo) #catalogo { width: 100%; }
-main:has(#catalogo) #catalogo > h2 { margin-bottom: 1rem; }
-main:has(#catalogo) #catalogo > div.grid { width: 100%; }
-main:has(#catalogo) #catalogo > div.grid.grid-cols-1.md\:grid-cols-2 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-main:has(#catalogo) #catalogo > div.grid.grid-cols-2.md\:grid-cols-3.lg\:grid-cols-4 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-@media (min-width: 640px) {
-    main:has(#catalogo) #catalogo > div.grid.grid-cols-2.md\:grid-cols-3.lg\:grid-cols-4 {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-}
-@media (min-width: 1024px) {
-    main:has(#catalogo) #catalogo > div.grid.grid-cols-2.md\:grid-cols-3.lg\:grid-cols-4 {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-}
-@media (min-width: 1440px) {
-    main:has(#catalogo) #catalogo > div.grid.grid-cols-2.md\:grid-cols-3.lg\:grid-cols-4 {
-        grid-template-columns: repeat(5, minmax(0, 1fr));
-    }
-}
-@media (max-width: 767px) {
-    main:has(#catalogo) #catalogo > div.grid.grid-cols-1.md\:grid-cols-2 {
-        grid-template-columns: 1fr;
-    }
-    main:has(#catalogo) #catalogo > div.grid.grid-cols-2.md\:grid-cols-3.lg\:grid-cols-4 {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-</style>
+    <h1 class="text-xl font-bold">Gestión de productos</h1>
 
-<!-- Título principal -->
-<h1 class="text-2xl font-bold mb-5">
-    Inicio
-</h1>
+    <div class="flex flex-wrap gap-2">
 
-<!-- Buscador -->
-<form id="form-buscar" class="mb-5 w-full max-w-lg">
+        <a href="ubicacion_editar.php"
+           class="bg-durazno border border-moka rounded-xl px-4 py-2 text-sm font-semibold">
+            Cambiar ubicación
+        </a>
 
-    <div class="relative">
+        <a href="crear_categoria.php"
+           class="bg-durazno border border-moka rounded-xl px-4 py-2 text-sm font-semibold">
+            + Agregar categoría
+        </a>
 
-        <i class="bi bi-search absolute left-4 top-1/2
-                  -translate-y-1/2 text-moka text-base
-                  pointer-events-none"></i>
-
-        <input type="text"
-               id="buscador"
-               value="<?= htmlspecialchars($q) ?>"
-               autocomplete="off"
-               placeholder="Busca tu café o postre favorito..."
-               aria-label="Buscar productos"
-               class="w-full bg-white border border-borde
-                      rounded-lg pl-11 pr-4 py-3 text-xs
-                      placeholder:text-secundario
-                      focus:outline-none focus:ring-1
-                      focus:ring-cafe focus:border-cafe">
+        <a href="crear.php"
+           class="bg-moka text-crema rounded-xl px-4 py-2 text-sm font-semibold">
+            + Agregar producto
+        </a>
 
     </div>
 
-</form>
+</div>
 
-<!-- Categorías -->
-<div class="flex flex-wrap gap-2 mb-6 text-xs">
+<?php if ($mensaje !== ''): ?>
+    <p class="border rounded-xl p-3 mb-4 text-sm <?= $claseMensaje ?>">
+        <?= htmlspecialchars($mensaje) ?>
+    </p>
+<?php endif; ?>
 
-    <button type="button"
-            data-cat="0"
-            aria-pressed="<?= $cat == 0 ? 'true' : 'false' ?>"
-            class="rounded-lg px-4 py-3 font-semibold
-                   transition-colors
-                   <?= $cat == 0
-                       ? 'bg-cafe text-white'
-                       : 'bg-crema hover:bg-borde' ?>">
+<!-- Filtro por categoría -->
+<div class="flex flex-wrap gap-2 mb-4">
 
-        Todos
-
-    </button>
+    <a href="<?= htmlspecialchars(urlAdmin('index.php', $q, 0, 1)) ?>"
+       class="rounded-full border border-moka px-4 py-1.5 text-sm <?= $cat === 0 ? 'bg-moka text-crema' : 'bg-durazno' ?>">
+        Todas
+    </a>
 
     <?php foreach ($resCategorias as $c): ?>
 
-        <button type="button"
-                data-cat="<?= (int) $c['id_categoria'] ?>"
-                aria-pressed="<?= $cat == $c['id_categoria']
-                    ? 'true' : 'false' ?>"
-                class="rounded-lg px-4 py-3 font-semibold
-                       transition-colors
-                       <?= $cat == $c['id_categoria']
-                           ? 'bg-cafe text-white'
-                           : 'bg-crema hover:bg-borde' ?>">
-
+        <a href="<?= htmlspecialchars(urlAdmin('index.php', $q, (int) $c['id_categoria'], 1)) ?>"
+           class="rounded-full border border-moka px-4 py-1.5 text-sm <?= $cat === (int) $c['id_categoria'] ? 'bg-moka text-crema' : 'bg-durazno' ?>">
             <?= htmlspecialchars($c['nombre']) ?>
-
-        </button>
+            (<?= (int) $c['total'] ?>)
+        </a>
 
     <?php endforeach; ?>
 
 </div>
 
-<!-- Catálogo de productos -->
-<div id="catalogo"
-     data-sesion="<?= isset($_SESSION['id_usuario']) ? '1' : '0' ?>"
-     data-categoria="<?= $cat ?>">
+<!-- Buscador -->
+<form method="get" class="mb-4 flex gap-2">
 
-    <?php include __DIR__ . '/includes/catalogo.php'; ?>
+    <?php if ($cat > 0): ?>
+        <input type="hidden" name="cat" value="<?= $cat ?>">
+    <?php endif; ?>
+
+    <input type="text" name="q"
+           value="<?= htmlspecialchars($q) ?>"
+           placeholder="Buscar por nombre..."
+           class="flex-1 bg-durazno border border-moka rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cafe">
+
+    <button type="submit" class="bg-durazno rounded-xl px-4 text-sm">
+        Buscar
+    </button>
+
+</form>
+
+<!-- Listado de productos -->
+<div class="overflow-x-auto">
+
+    <table class="w-full text-sm text-left">
+
+        <thead>
+            <tr class="border-b border-moka">
+                <th class="py-2 pr-3">ID</th>
+                <th class="py-2 pr-3">Vista previa</th>
+                <th class="py-2 pr-3">Nombre</th>
+                <th class="py-2 pr-3">Categoría</th>
+                <th class="py-2 pr-3">Precio</th>
+                <th class="py-2 pr-3">Destacado</th>
+                <th class="py-2 pr-3">Estado</th>
+                <th class="py-2">Acciones</th>
+            </tr>
+        </thead>
+
+        <tbody>
+
+        <?php foreach ($resultado as $row): ?>
+
+            <tr class="border-b border-moka/20 align-middle">
+
+                <td class="py-2 pr-3">
+                    <?= (int) $row['id_producto'] ?>
+                </td>
+
+                <td class="py-2 pr-3">
+
+                    <?php if (!empty($row['imagen_url']) && is_file(__DIR__ . '/../' . $row['imagen_url'])): ?>
+
+                        <img src="../<?= htmlspecialchars($row['imagen_url']) ?>"
+                             width="60" class="rounded-lg" alt="Vista previa">
+
+                    <?php else: ?>
+
+                        <div class="w-14 h-14 rounded-lg bg-durazno flex items-center justify-center">
+                            ☕
+                        </div>
+
+                    <?php endif; ?>
+
+                </td>
+
+                <td class="py-2 pr-3">
+                    <p class="font-semibold">
+                        <?= htmlspecialchars($row['nombre']) ?>
+                    </p>
+                    <p class="text-xs max-w-xs truncate">
+                        <?= htmlspecialchars($row['descripcion'] ?? '') ?>
+                    </p>
+                </td>
+
+                <td class="py-2 pr-3">
+                    <?= htmlspecialchars($row['categoria'] ?? '-') ?>
+                </td>
+
+                <td class="py-2 pr-3">
+                    $<?= number_format((float) $row['precio'], 2) ?>
+                </td>
+
+                <td class="py-2 pr-3">
+                    <?= $row['destacado'] ? 'Sí' : 'No' ?>
+                </td>
+
+                <td class="py-2 pr-3">
+                    <?= $row['disponible'] ? 'Disponible' : 'No disponible' ?>
+                </td>
+
+                <td class="py-2">
+
+                    <div class="flex gap-2">
+
+                        <a href="<?= htmlspecialchars(urlAdmin('editar.php', $q, $cat, $pagina, ['id' => (int) $row['id_producto']])) ?>"
+                           class="bg-durazno rounded-lg px-3 py-1">
+                            Editar
+                        </a>
+
+                        <form method="post" action="eliminar.php"
+                              onsubmit="return confirm('¿Eliminar este producto?');">
+
+                            <input type="hidden" name="id"
+                                   value="<?= (int) $row['id_producto'] ?>">
+
+                            <input type="hidden" name="csrf_token"
+                                   value="<?= htmlspecialchars($_SESSION['csrf_admin']) ?>">
+
+                            <!-- Para regresar al mismo filtro y página -->
+                            <input type="hidden" name="q" value="<?= htmlspecialchars($q) ?>">
+                            <input type="hidden" name="cat" value="<?= $cat ?>">
+                            <input type="hidden" name="pagina" value="<?= $pagina ?>">
+
+                            <button type="submit"
+                                    class="bg-red-700 text-white rounded-lg px-3 py-1">
+                                Eliminar
+                            </button>
+
+                        </form>
+
+                    </div>
+
+                </td>
+
+            </tr>
+
+        <?php endforeach; ?>
+
+        <?php if (empty($resultado)): ?>
+            <tr>
+                <td colspan="8" class="py-6 text-center">
+                    No se encontraron productos.
+                </td>
+            </tr>
+        <?php endif; ?>
+
+        </tbody>
+
+    </table>
 
 </div>
 
-<script>
+<!-- Paginación -->
+<div class="flex flex-wrap items-center justify-between gap-3 mt-4 text-sm">
 
-    const buscador = document.getElementById('buscador');
-    const catalogo = document.getElementById('catalogo');
-    const botones = document.querySelectorAll('[data-cat]');
+    <p>
+        Mostrando <?= $primero ?>-<?= $ultimo ?> de <?= $totalProductos ?> productos
+    </p>
 
-    const usuarioLogueado = catalogo.dataset.sesion === '1';
+    <?php if ($totalPaginas > 1): ?>
 
-    let cat = Number(catalogo.dataset.categoria);
-    let espera = null;
-    let peticion = null;
+        <div class="flex flex-wrap gap-1">
 
-    // Buscar productos
-    function buscar() {
+            <?php if ($pagina > 1): ?>
+                <a href="<?= htmlspecialchars(urlAdmin('index.php', $q, $cat, $pagina - 1)) ?>"
+                   class="bg-durazno border border-moka rounded-lg px-3 py-1">
+                    ← Anterior
+                </a>
+            <?php endif; ?>
 
-        if (peticion) {
-            peticion.abort();
-        }
+            <?php for ($i = $desde; $i <= $hasta; $i++): ?>
+                <a href="<?= htmlspecialchars(urlAdmin('index.php', $q, $cat, $i)) ?>"
+                   class="border border-moka rounded-lg px-3 py-1 <?= $i === $pagina ? 'bg-moka text-crema' : 'bg-durazno' ?>">
+                    <?= $i ?>
+                </a>
+            <?php endfor; ?>
 
-        peticion = new AbortController();
+            <?php if ($pagina < $totalPaginas): ?>
+                <a href="<?= htmlspecialchars(urlAdmin('index.php', $q, $cat, $pagina + 1)) ?>"
+                   class="bg-durazno border border-moka rounded-lg px-3 py-1">
+                    Siguiente →
+                </a>
+            <?php endif; ?>
 
-        const url = 'buscar.php?q='
-            + encodeURIComponent(buscador.value.trim())
-            + '&cat=' + cat;
+        </div>
 
-        fetch(url, { signal: peticion.signal })
-            .then(recibirRespuesta)
-            .then(mostrarResultados)
-            .catch(mostrarError);
-    }
+    <?php endif; ?>
 
-    // Recibir respuesta del servidor
-    function recibirRespuesta(respuesta) {
-
-        // Redirigir al Login si la sesión terminó
-        if (respuesta.redirected) {
-
-            window.location.href = respuesta.url;
-
-            throw new DOMException(
-                'Sesión finalizada',
-                'AbortError'
-            );
-        }
-
-        if (!respuesta.ok) {
-
-            throw new Error('Error en la consulta');
-        }
-
-        return respuesta.text();
-    }
-
-    // Mostrar los productos encontrados
-    function mostrarResultados(html) {
-
-        catalogo.innerHTML = html;
-    }
-
-    // Mostrar mensaje si ocurre un error
-    function mostrarError(error) {
-
-        if (error.name !== 'AbortError') {
-
-            catalogo.innerHTML =
-                '<p class="text-sm">No se pudo buscar. Intenta de nuevo.</p>';
-        }
-    }
-
-    // Esperar antes de realizar la búsqueda
-    function esperarBusqueda() {
-
-        clearTimeout(espera);
-
-        espera = setTimeout(buscar, 50);
-    }
-
-    // Evitar que se recargue la página
-    function evitarEnvio(evento) {
-
-        evento.preventDefault();
-    }
-
-    // Seleccionar una categoría
-    function seleccionarCategoria(evento) {
-
-        cat = Number(evento.currentTarget.dataset.cat);
-
-        for (let i = 0; i < botones.length; i++) {
-
-            const boton = botones[i];
-
-            const activo = Number(boton.dataset.cat) === cat;
-
-            boton.classList.toggle('bg-cafe', activo);
-            boton.classList.toggle('text-white', activo);
-            boton.classList.toggle('bg-crema', !activo);
-            boton.classList.toggle('hover:bg-borde', !activo);
-
-            boton.setAttribute(
-                'aria-pressed',
-                activo ? 'true' : 'false'
-            );
-        }
-
-        buscar();
-    }
-
-    // Comprobar sesión antes de agregar al carrito
-    function verificarAccesoCarrito(evento) {
-
-        const boton = evento.target.closest(
-            '[data-agregar-carrito], button[aria-label="Agregar"]'
-        );
-
-        if (boton && !usuarioLogueado) {
-
-            evento.preventDefault();
-            evento.stopImmediatePropagation();
-
-            window.location.href = 'Login/login.php?error=carrito';
-        }
-    }
-
-    // Eventos del buscador
-    buscador.addEventListener('input', esperarBusqueda);
-
-    document.getElementById('form-buscar')
-        .addEventListener('submit', evitarEnvio);
-
-    // Eventos de las categorías
-    for (let i = 0; i < botones.length; i++) {
-
-        botones[i].addEventListener(
-            'click',
-            seleccionarCategoria
-        );
-    }
-
-    // Evento del carrito
-    catalogo.addEventListener(
-        'click',
-        verificarAccesoCarrito,
-        true
-    );
-
-</script>
+</div>
 
 <?php include __DIR__ . '/includes/footer.php'; ?>
